@@ -13,6 +13,8 @@ const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max
 const DEG = Math.PI / 180;
 const api = window.blackwing3d = { ok: false };
 const heroHost = document.querySelector(".birds"), duskHost = document.querySelector(".odin");
+const ready = () => { api.ready = true; dispatchEvent(new Event("bw:ravens")); };   // blackwing.js keeps the eye closed until then: everything slow happens behind it
+await new Promise(r => requestAnimationFrame(() => setTimeout(r)));                  // the closed eye is on screen before the graphics card is asked for anything
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); } catch { /* no WebGL: the page still works */ }
@@ -101,8 +103,8 @@ if (renderer && heroHost) {
   const birds = [], duskBirds = [], landed = new Set();
   // hosted with the site (no CDN on the critical path) and retried, so the ravens are there on every load
   const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("blackwing/vendor/three/draco/"));
-  const load = (n = 0) => loader.loadAsync("blackwing/raven.glb").catch(e => { if (n < 3) return new Promise(r => setTimeout(r, 800 * (n + 1))).then(() => load(n + 1)); throw e; });
-  load().then(gltf => {
+  const load = (n = 0) => loader.loadAsync("blackwing/raven.glb?v=2").catch(e => { if (n < 3) return new Promise(r => setTimeout(r, 800 * (n + 1))).then(() => load(n + 1)); throw e; });
+  load().then(async gltf => {
       gltf.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const m = o.material;
         m.color.setScalar(.5); m.roughness = .6; m.metalness = .08; if (m.normalScale) m.normalScale.setScalar(1.2); if (m.map) m.map.anisotropy = 4; } });
       gltf.scene.updateMatrixWorld(true);
@@ -120,8 +122,11 @@ if (renderer && heroHost) {
         });
         landed.forEach(i => duskBirds[i]?.land());
       }
-      heroHost.appendChild(canvas); heroFit(); api.ok = true; document.documentElement.classList.add("ravens-3d"); pick();
-    }).catch(err => console.warn("Raven model failed to load", err));
+      heroHost.appendChild(canvas); heroFit(); await Promise.all([renderer.compileAsync(scene, cam), renderer.compileAsync(dusk, dcam)]);
+      // one fully lit frame of each stage, unseen behind the closed eye: the first real ones then have nothing left to prepare
+      const dark = reveal; reveal = 1; light(); renderer.render(scene, cam); duskBirds.forEach(b => { b.root.visible = true; }); renderer.render(dusk, dcam);
+      duskBirds.forEach((b, i) => { b.root.visible = landed.has(i); }); reveal = dark; light(); renderer.render(scene, cam); api.ok = true; document.documentElement.classList.add("ravens-3d"); pick();
+    }).catch(err => console.warn("Raven model failed to load", err)).finally(ready);
 
   // which stage holds the canvas: the one on screen (they are far apart, never both)
   const vis = new Map();
@@ -172,4 +177,4 @@ if (renderer && heroHost) {
     return [r.left + (tmp.x + 1) / 2 * r.width, r.top + (1 - tmp.y) / 2 * r.height]; });
   api.setHeroAway = v => { away = v; };
   api.duskLand = i => { landed.add(i); duskBirds[i]?.land(); };
-}
+} else ready();

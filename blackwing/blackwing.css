@@ -1,101 +1,122 @@
 /* BLACKWING: the portfolio told as one day in Odin's hall.
    Dawn at Hliðskjálf → Midgard (deeds) → Mímir's Well (memory) → Nidavellir (forge) → dusk, the ravens return.
    Palette: raven black, bone-white text, Odin's tarnished gold, and the blue-violet / teal sheen of real raven feathers.
-   Performance rules: no backdrop-filter, no animated CSS filters, no full-screen canvases repainting the sky;
-   everything that moves uses transform/opacity or a small, view-gated canvas. */
+   Performance rules: no backdrop-filter, no animated CSS filters, no full-screen canvases;
+   everything that moves uses transform / opacity / clip-path or a small, view-gated canvas. */
 :root {
-  --void: #050507; --night: #0a0910; --obsidian: #111019; --ash: #1a1824; --line: #2a2634; --line2: #3a3546;
-  --bone: #ebe5d8; --mist: #a29bad; --dim: #6c6678;
-  --gold: #c9a45c; --gold-hi: #f0d595; --gold-lo: #7d6331; --ember: #ff7a2e;
-  --sheen: #5b6fb8; --sheen2: #3f8a86; --nebula: #5c3f8f;
-  --r: 12px; --max: 1220px;
+  --void: #050507; --night: #0a0910; --obsidian: #111019; --line: #ffffff1c; --line2: #ffffff30;
+  --bone: #f0eadd; --mist: #c3bccb; --dim: #9a93a6;
+  --gold: #d1ab60; --gold-hi: #f4dba0; --gold-lo: #7d6331; --ember: #ff7a2e;
+  --max: 1220px; --bleed: max(18px, calc((100vw - var(--max)) / 2));
   --display: "Cinzel", "Trajan Pro", Georgia, serif;
   --serif: "Cormorant Garamond", Georgia, serif;
   --sans: "Inter", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
   --rune: "Noto Sans Runic", "Segoe UI Historic", serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
+@property --hole { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+@property --h { syntax: "<number>"; inherits: false; initial-value: 0; }
 * { box-sizing: border-box; }
-html { background: var(--void); overflow-x: clip; }
-body { margin: 0; color: var(--bone); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; background: var(--void); }
-html.intro-on body { overflow: hidden; }
+html { background: var(--void); overflow-x: clip; scrollbar-gutter: stable; scrollbar-color: #c9a45c66 #050507; }
+body { margin: 0; color: var(--bone); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }  /* no background here: it would cover #world */
+html.intro-on, html.in-modal { overflow: hidden; }   /* on the root: with overflow-x set there, body's overflow never reaches the page */
 a { color: inherit; }
 img, video, svg { display: block; max-width: 100%; }
 button { font: inherit; color: inherit; cursor: pointer; }
-.mono { font-family: var(--mono); }
+.mono { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 .muted { color: var(--mist); }
 .small { font-size: 14px; }
 ::selection { background: var(--gold); color: var(--void); }
+input, textarea { caret-color: var(--gold-hi); }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--gold); color: var(--void); padding: 8px 14px; border-radius: 8px; }
-.skip:focus { left: 8px; }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-.runic { font-family: var(--rune); letter-spacing: .04em; }
+.skip:focus { left: 8px; } html.intro-on .skip { visibility: hidden; }
+:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.btn:focus-visible { outline-offset: -7px; } .btn.gold:focus-visible { outline-color: #1a1206; }   /* their cut corners would clip a ring drawn outside */
+.media:focus-visible { outline: none; } .media:focus-visible::after { box-shadow: inset 0 0 0 4px var(--gold-hi), inset 0 0 0 7px #050507; }
+[tabindex="-1"]:focus { outline: none; }
 
-/* ---------- sky: painted once into an image, then only moved (GPU transform) ---------- */
-#sky { position: fixed; left: 0; top: 0; width: 100%; height: 160lvh; z-index: -2; pointer-events: none; background: var(--void) center top / cover no-repeat; will-change: transform; }
-#sky .tw { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #eef0ff; box-shadow: 0 0 6px #cfd6ff; opacity: .2; animation: tw 3.5s ease-in-out infinite; }
-#sky .tw.g { background: var(--gold-hi); box-shadow: 0 0 6px var(--gold); }
-@keyframes tw { 50% { opacity: .95; } }
-#sky .shoot { position: absolute; width: 160px; height: 1px; background: linear-gradient(90deg, #fff4d6, transparent); opacity: 0; transform-origin: 0 50%; }
+/* ---------- the world: one fjord, five hours of the day ---------- */
+#world { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; z-index: -2; overflow: hidden; pointer-events: none; background: var(--void); }
+.drift { position: absolute; inset: -1.5% -1.5% -8%; will-change: transform; }
+.realm { position: absolute; inset: 0; opacity: 0; visibility: hidden; background: center 42% / cover no-repeat; will-change: opacity; }
+.realm.dawn { opacity: 1; visibility: visible; background-image: url(world/dawn.webp); }
+.all-hours .day { background-image: url(world/day.webp); } .all-hours .night { background-image: url(world/night.webp); }
+.all-hours .fire { background-image: url(world/forge.webp); } .all-hours .dusk-sky { background-image: url(world/dusk.webp); }
+@media not all and (min-aspect-ratio: 3/4) {
+  .realm.dawn { background-image: url(world/dawn-m.webp); }
+  .all-hours .day { background-image: url(world/day-m.webp); } .all-hours .night { background-image: url(world/night-m.webp); }
+  .all-hours .fire { background-image: url(world/forge-m.webp); } .all-hours .dusk-sky { background-image: url(world/dusk-m.webp); }
+}
+#world .dim { position: absolute; inset: 0; background: #050507; opacity: 0; will-change: opacity; }
+.mist { position: absolute; left: -60%; top: 46%; width: 220%; height: 30%; opacity: .2; animation: mist 70s ease-in-out infinite alternate;
+  background: radial-gradient(28% 40% at 22% 55%, #cfd4ea, transparent), radial-gradient(34% 32% at 55% 48%, #b9bfd8, transparent), radial-gradient(24% 38% at 84% 58%, #cfd4ea, transparent); }
+@keyframes mist { to { transform: translateX(22%); } }
+.shoot { position: absolute; width: 160px; height: 1px; background: linear-gradient(90deg, #fff4d6, transparent); opacity: 0; transform-origin: 0 50%; }
 #feathers { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 main, .foot { position: relative; z-index: 2; }
 
-/* ---------- intro: the All-Father's eye opens ---------- */
-#intro { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 22px; background: var(--void); }
-#intro .eye { width: min(340px, 70vw); filter: drop-shadow(0 0 30px #c9a45c55); }
-.intro-line { margin: 0; font: italic 500 clamp(18px, 2.4vw, 24px) var(--serif); color: var(--mist); letter-spacing: .04em; text-align: center; }
+/* ---------- intro: the All-Father's eye opens, and you enter through its pupil ---------- */
+#intro { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; background: var(--void);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--hole) - 6vmax), #000 var(--hole)); mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--hole) - 6vmax), #000 var(--hole)); }
+#intro .eye { width: min(340px, 70vw); will-change: transform; }
+.intro-line { position: absolute; left: 0; right: 0; top: calc(50% + min(110px, 22vw)); margin: 0; font: italic 500 clamp(18px, 2.4vw, 24px) var(--serif); color: var(--mist); letter-spacing: .04em; text-align: center; }
 .intro-line span { display: inline-block; opacity: 0; margin: 0 .25em; }
+#intro.asleep .eye > path { animation: asleep 1.1s ease-in-out infinite alternate; }
+@keyframes asleep { from { opacity: 1; } to { opacity: .35; } }
 html:not(.intro-on) #intro { display: none; }
 
 /* ---------- cursor ---------- */
-.cursor { position: fixed; left: 0; top: 0; z-index: 95; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 1px solid #c9a45c88; border-radius: 50%;
+.cursor { position: fixed; left: 0; top: 0; z-index: 95; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 1px solid #f4dba088; border-radius: 50%;
   pointer-events: none; opacity: 0; transition: width .25s var(--ease), height .25s var(--ease), margin .25s var(--ease), border-color .25s, opacity .3s; }
-.cursor i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 10px var(--gold); }
+.cursor i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--gold-hi); }
 .cursor.on { opacity: 1; }
-.cursor.hot { width: 58px; height: 58px; margin: -29px 0 0 -29px; border-color: var(--gold); }
+.cursor.hot { width: 58px; height: 58px; margin: -29px 0 0 -29px; border-color: var(--gold-hi); }
+html.in-modal .cursor { display: none; }
 
 /* ---------- nav ---------- */
-.nav { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 16px max(18px, calc((100vw - var(--max)) / 2)); transition: transform .5s var(--ease); }
-.nav::before { content: ""; position: absolute; inset: 0 0 -30px; background: linear-gradient(#050507f2, #05050700); opacity: 0; transition: opacity .4s; z-index: -1; }
+.nav { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px var(--bleed); transition: transform .5s var(--ease); }
+.nav::before { content: ""; position: absolute; inset: 0 0 -26px; background: linear-gradient(#07060cf7 66%, #07060c00); opacity: 0; transition: opacity .4s; z-index: -1; }
 .nav.solid::before { opacity: 1; }
-.nav.hide { transform: translateY(-110%); }
+.nav.hide:not(:has(:focus-visible)) { transform: translateY(-110%); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 17px var(--display); letter-spacing: .22em; text-transform: uppercase; }
 .brand svg { width: 38px; fill: #16141f; stroke: var(--gold); stroke-width: 1.6; }
 .brand svg circle { fill: var(--gold-hi); stroke: none; }
 .top-links { display: flex; gap: 6px; font-size: 14px; }
-.top-links a { text-decoration: none; color: var(--mist); padding: 8px 12px; border-radius: 99px; transition: color .25s, background .25s; }
-.top-links a:hover { color: var(--bone); background: #ffffff0a; }
-.top-links a.cta-link { color: var(--bone); border: 1px solid #c9a45c66; }
-@media (min-width: 1180px) { .top-links a:not(.cta-link) { display: none; } }   /* the tree takes over */
+.top-links a { text-decoration: none; color: var(--bone); padding: 9px 14px; border-radius: 99px; transition: color .25s, background .25s, border-color .25s; }
+.top-links a:hover { color: var(--gold-hi); background: #0505074d; }
+.top-links a.cta-link { border: 1px solid #f4dba077; }
+.top-links a.cta-link:hover { border-color: var(--gold-hi); }
 @media (max-width: 760px) { .top-links a:not(.cta-link) { display: none; } .brand span { display: none; } }
 
 /* ---------- Yggdrasil: the world-tree navigation ---------- */
-.tree { position: fixed; left: max(14px, calc((100vw - var(--max)) / 2 - 92px)); top: 50%; z-index: 35; transform: translateY(-50%); width: 60px; display: none; }
-@media (min-width: 1180px) { .tree { display: block; } }
+.tree { position: fixed; left: 18px; top: 50%; z-index: 35; transform: translateY(-50%); width: 60px; display: none; }
+
 .tree svg { width: 60px; overflow: visible; }
-.tree svg path { fill: none; stroke: #c9a45c55; stroke-width: 1.2; stroke-linecap: round; }
-.tree .trunk { position: absolute; left: 29px; top: 64px; bottom: 44px; width: 2px; background: #2a2634; border-radius: 2px; overflow: hidden; }
-.tree .sap { position: absolute; inset: 0; background: linear-gradient(var(--gold-hi), var(--gold) 70%, var(--gold-lo)); box-shadow: 0 0 10px var(--gold); transform-origin: 50% 0; transform: scaleY(var(--sap, 0)); }
+.tree svg path { fill: none; stroke: #f4dba066; stroke-width: 1.2; stroke-linecap: round; }
+.tree .trunk { position: absolute; left: 29px; top: 64px; bottom: 44px; width: 2px; background: #ffffff2e; border-radius: 2px; overflow: hidden; }
+.tree .sap { position: absolute; inset: 0; background: linear-gradient(var(--gold-hi), var(--gold) 70%, var(--gold-lo)); transform-origin: 50% 0; transform: scaleY(var(--sap, 0)); }
 .tree ol { list-style: none; margin: 0; padding: 18px 0; display: grid; gap: 34px; position: relative; }
 .tree a { position: relative; display: grid; place-items: center; width: 36px; height: 36px; margin-left: 12px; border-radius: 50%; text-decoration: none;
-  background: var(--void); border: 1px solid #c9a45c55; color: #c9a45caa; transition: border-color .3s, color .3s, box-shadow .3s, transform .4s var(--ease); }
+  background: #0a0910; border: 1px solid #f4dba055; color: #f4dba0bb; transition: border-color .3s, color .3s, background .3s, transform .4s var(--ease); }
 .tree a b { font: 400 17px var(--rune); line-height: 1; }
-.tree a span { position: absolute; left: 46px; white-space: nowrap; font: 600 12px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--bone);
+.tree a span { position: absolute; left: 46px; white-space: nowrap; font: 600 12px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--bone); padding: 6px 12px; border-radius: 4px; background: #0a0910ee;
   opacity: 0; transform: translateX(-6px); transition: opacity .3s, transform .3s var(--ease); pointer-events: none; }
-.tree a span small { display: block; font: 400 10px var(--mono); letter-spacing: .14em; color: var(--gold); }
+.tree a span small { display: block; font: 400 11px var(--sans); letter-spacing: .04em; text-transform: none; color: var(--gold-hi); }
 .tree a:hover span, .tree a:focus-visible span { opacity: 1; transform: none; }
-.tree a.on { border-color: var(--gold); color: var(--gold-hi); box-shadow: 0 0 18px -2px #c9a45c99, inset 0 0 10px #c9a45c33; transform: scale(1.12); }
-.tree a:hover { border-color: var(--gold); color: var(--gold-hi); }
+.tree a.on { background: var(--gold); border-color: var(--gold-hi); color: #1a1206; transform: scale(1.12); }
+.tree a:not(.on):hover { border-color: var(--gold-hi); color: var(--gold-hi); }
+@media (min-width: 1180px) { .tree { display: block; } }
 
 /* ---------- buttons ---------- */
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 4px; border: 1px solid var(--line2); background: #ffffff08;
-  text-decoration: none; font: 600 13px var(--display); letter-spacing: .14em; text-transform: uppercase; transition: border-color .25s, background .25s, box-shadow .3s, transform .25s var(--ease);
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); padding-inline: 26px; }
-.btn:hover { border-color: var(--gold); background: #c9a45c14; }
-.btn.gold { background: linear-gradient(180deg, #e6c47a, #b88d3f); border-color: transparent; color: #1a1206; }
-.btn.gold:hover { background: linear-gradient(180deg, #f0d595, #c9a45c); }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 26px; border: 0; position: relative; background: #0a0910b8;
+  text-decoration: none; font: 700 13px var(--display); letter-spacing: .12em; text-transform: uppercase; transition: background .25s, color .25s;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); }
+.btn:not(.gold)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: #ffffff4d;   /* the outline, cut from the same shape: a box shadow would lose its sides to the corners */
+  clip-path: polygon(evenodd, 8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%, 8px 0, 8.5px 1px, calc(100% - 8.5px) 1px, calc(100% - 1.2px) 50%, calc(100% - 8.5px) calc(100% - 1px), 8.5px calc(100% - 1px), 1.2px 50%, 8.5px 1px); }
+.btn:hover { background: #2a2113e0; color: var(--gold-hi); }
+.btn.gold { background: linear-gradient(180deg, #ecca82, #bd9244); color: #1a1206; }
+.btn.gold:hover { background: linear-gradient(180deg, #fae3ae, #d1ab60); }
+.btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .6; cursor: progress; }
 
 /* ---------- hero: dawn at Hliðskjálf ---------- */
@@ -103,306 +124,317 @@ main { padding: 0 18px; }
 .hero { position: relative; min-height: 100svh; max-width: var(--max); margin: 0 auto; display: grid; grid-template-rows: 1fr auto; padding: 90px 0 30px; }
 .stage { position: absolute; inset: 0 -18px; display: grid; place-items: center; pointer-events: none; overflow: clip; }
 .runes { position: absolute; width: min(720px, 110vw, 78vh); margin-top: -20vh; opacity: .55; }
-.runes circle { fill: none; stroke: #c9a45c33; stroke-width: 1; }
-.runes .ring-b { stroke-dasharray: 2 10; stroke: #c9a45c55; }
-.runes text { fill: #c9a45c88; font: 17px var(--rune); letter-spacing: 6px; }
-.flock { position: absolute; width: min(1300px, 160vw); overflow: visible; }
+.runes circle { fill: none; stroke: #f4dba033; stroke-width: 1; }
+.runes .ring-b { stroke-dasharray: 2 10; stroke: #f4dba066; }
+.runes text { fill: #f4dba0aa; font: 17px var(--rune); letter-spacing: 6px; }
 .birds { position: relative; width: min(1180px, 138vw); height: min(84vh, 800px); margin-top: -17vh; }
 #raven3d { width: 100%; height: 100%; display: block; }
 #raven3d.on-hero { -webkit-mask-image: linear-gradient(#000 62%, transparent 96%); mask-image: linear-gradient(#000 62%, transparent 96%); }
-.mini path { fill: #07070c; stroke: #8f9ae04d; stroke-width: 1.1; stroke-linejoin: round; }
-.hero-copy { position: relative; align-self: end; display: grid; justify-items: center; text-align: center; gap: 14px; padding-top: 38vh; }
-.eyebrow { margin: 0; font-size: 12px; color: var(--mist); letter-spacing: .14em; text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 12px var(--gold); }
-.title { margin: 0; font: 900 clamp(28px, 7.3vw, 126px)/.9 var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--bone); white-space: nowrap;
-  text-shadow: 0 6px 30px #000c, 0 0 40px #5c3f8f55; }
-.title .ch { display: inline-block; min-width: .5em; text-align: center; }
-.title .ch.r { font-family: var(--rune); font-weight: 400; color: var(--gold-hi); text-shadow: 0 0 24px #c9a45c; }
-.tagline { margin: 0; font: italic 500 clamp(20px, 2.6vw, 30px)/1.3 var(--serif); color: #d8d1c2; }
+.hero-copy { position: relative; align-self: end; display: grid; justify-items: center; text-align: center; gap: 12px; padding-top: 38vh; }
+.title { margin: 0; font: 900 clamp(28px, 7.3vw, 116px)/.92 var(--display); letter-spacing: .03em; text-transform: uppercase; color: var(--bone); white-space: nowrap; text-shadow: 0 4px 30px #05050799; }
+.hero-copy::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -100px; translate: -50%; width: min(1240px, 100vw); height: 420px; background: radial-gradient(closest-side, #07060ca6 42%, #07060c00); }
+.role { margin: 0; font: 500 clamp(17px, 1.6vw, 24px)/1.3 var(--sans); color: var(--bone); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; }
+.role span { padding: 3px 11px; border-radius: 99px; background: var(--gold); color: #1a1206; font-size: max(13px, .66em); font-weight: 600; }
+.tagline { margin: 0; font: italic 500 clamp(21px, 2.6vw, 32px)/1.3 var(--serif); color: var(--bone); text-shadow: 0 2px 16px #050507; }
 .tagline em { color: var(--gold-hi); }
-.cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
-.omens { list-style: none; margin: 40px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; font-size: 12px; color: var(--mist); letter-spacing: .06em; }
-.omens b { color: var(--gold-hi); font-weight: 500; margin-right: 6px; }
-
+.cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; }
+.omens { list-style: none; margin: 34px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 30px; font-size: 14px; color: var(--bone); text-shadow: 0 1px 3px #050507, 0 0 12px #050507, 0 0 22px #050507; }
+.omens a, .stops p a { color: inherit; text-underline-offset: 3px; text-decoration-color: #f4dba088; } :is(.omens, .stops p) a:hover { color: var(--gold-hi); }
+.omens b { color: var(--gold-hi); font-weight: 600; margin-right: 4px; }
 /* rune decode: letters arrive as Elder Futhark and resolve into English */
-[data-runes] .rn { font-family: var(--rune); color: var(--gold-hi); text-shadow: 0 0 14px #c9a45c99; }
+[data-runes] .rn { position: relative; color: transparent; text-shadow: none; }   /* the letter keeps its place, the rune is painted over it: nothing moves when it resolves */
+[data-runes] .rn::before { content: attr(data-r); position: absolute; left: 50%; bottom: 0; translate: -50%; font-family: var(--rune); font-size: .86em; line-height: 1.1; color: var(--gold-hi); }
+@media (max-aspect-ratio: 1/1) { .birds { width: 100vw; height: 64vh; } }
+@media (max-width: 700px) { .birds { margin-top: -30vh; top: -112px; } .runes { margin-top: calc(-30vh - 112px); } .hero-copy { --drop: clamp(76px, 100svh - 612px, 34vh); padding-top: var(--drop); }
+  .title { font-size: 16vw; white-space: normal; width: min-content; }
+  .hero-copy::before { inset: calc(var(--drop) - 4vh) -18px -320px; translate: none; width: auto; height: auto; background: linear-gradient(transparent, #07060ccc 22%, #07060cb3 58%, transparent); } }
 
 /* ---------- the two ravens ---------- */
-.ravens { max-width: 980px; margin: 0 auto; padding: 120px 0 40px; text-align: center; }
-.ravens > .kicker-line { margin-bottom: 18px; }
-.lore { font: italic 500 clamp(22px, 3.2vw, 34px)/1.4 var(--serif); color: #d8d1c2; max-width: 780px; margin: 0 auto 56px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; text-align: left; }
-.omen-card { position: relative; display: grid; gap: 8px; padding: 30px; border-radius: var(--r); text-decoration: none; overflow: hidden;
-  background: linear-gradient(160deg, #1a1726, #0c0b12); border: 1px solid var(--line); transition: border-color .4s, transform .5s var(--ease); }
-.omen-card:hover { border-color: #c9a45c88; transform: translateY(-4px); }
-.omen-card .rune { font: 40px var(--rune); color: var(--gold); line-height: 1; text-shadow: 0 0 20px #c9a45c88; }
-.omen-card h2 { margin: 0; font: 700 30px var(--display); letter-spacing: .06em; }
-.omen-card h2 em { font: italic 500 22px var(--serif); color: var(--mist); letter-spacing: 0; margin-left: 6px; }
-.omen-card p { margin: 0; color: var(--mist); }
-.omen-card .go { font-size: 12px; color: var(--gold); letter-spacing: .08em; margin-top: 8px; }
-@media (max-width: 700px) { .pair { grid-template-columns: 1fr; } }
+.ravens { max-width: 1040px; margin: 0 auto; padding: 22vh 0 16vh; }
+.lore { font: italic 500 clamp(24px, 3.3vw, 40px)/1.32 var(--serif); color: var(--bone); max-width: 24em; margin: 0 auto 72px; text-align: center; text-wrap: pretty; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid var(--line2); }
+.omen-card { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 24px; padding: 34px 30px 36px; text-decoration: none; transition: background .4s; }
+.omen-card + .omen-card { border-left: 1px solid var(--line2); }
+.omen-card:hover { background: #f4dba012; }
+.omen-card .rune { grid-row: span 3; font: 76px/1 var(--rune); color: var(--gold); transition: color .4s; }
+.omen-card:hover .rune { color: var(--gold-hi); }
+.omen-card h2 { margin: 0; font: 700 32px/1.1 var(--display); letter-spacing: .03em; text-align: left; }
+.omen-card h2 em { font: italic 500 24px var(--serif); color: var(--mist); letter-spacing: 0; margin-left: 6px; }
+.omen-card p { margin: 8px 0 0; color: #e2dce7; text-shadow: 0 1px 8px #050507; }
+.omen-card .go { font-size: 14px; font-weight: 600; color: var(--gold-hi); margin-top: 14px; }
+.omen-card .go::first-letter { text-transform: uppercase; }
+@media (max-width: 700px) { .pair { grid-template-columns: 1fr; } .omen-card { padding: 26px 4px; } .omen-card + .omen-card { border-left: 0; border-top: 1px solid var(--line2); } .omen-card .rune { font-size: 56px; } }
 
-/* ---------- section heads ---------- */
-.section { position: relative; max-width: var(--max); margin: 0 auto; padding: 130px 0 40px; scroll-margin-top: 30px; }
-.sec-head { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 22px; margin-bottom: 40px; }
-.numeral { margin: 0; font: 900 clamp(56px, 8vw, 110px)/.8 var(--display); color: transparent; -webkit-text-stroke: 1px #c9a45c88; }
-.kicker-line { margin: 0 0 6px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
-h2 { margin: 0; font: 700 clamp(34px, 5vw, 64px)/1.02 var(--display); letter-spacing: .04em; }
-.filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { border: 1px solid var(--line2); background: transparent; padding: 11px 16px; min-height: 40px; cursor: pointer; touch-action: manipulation; border-radius: 3px; font: 500 12px var(--mono); letter-spacing: .06em; color: var(--mist); transition: .25s; }
-.chip:hover { color: var(--bone); border-color: #c9a45c88; }
+/* ---------- realms: each opens on the clear landscape, its name in the sky ---------- */
+.section { position: relative; max-width: var(--max); margin: 0 auto; padding: 0 0 40px; }
+.sec-head { min-height: 82svh; display: grid; align-content: center; justify-items: center; text-align: center; gap: 14px; padding: 90px 0 40px; }
+#thought .sec-head { min-height: 68svh; padding-bottom: 0; }
+h2 { margin: 0; font: 900 clamp(38px, 6.6vw, 96px)/1 var(--display); letter-spacing: .01em; text-wrap: balance; }
+.sec-head { position: relative; isolation: isolate; } .sec-head::before { content: ""; position: absolute; z-index: -1; inset: 22% 50% 12%; width: min(1100px, 100vw); translate: -50%; background: radial-gradient(closest-side, #07060c8c 35%, #07060c00); }   /* keeps the lines readable where they cross a sun */
+.sec-head h2 { text-shadow: 0 4px 34px #05050799; }
+.realm-line { margin: 0; max-width: 34em; font: italic 500 clamp(20px, 2vw, 27px)/1.35 var(--serif); color: var(--bone); text-shadow: 0 1px 3px #050507cc, 0 0 16px #050507, 0 0 34px #050507cc; text-wrap: balance; }
+#thought:has(.grid[data-f]) .realm-line { visibility: hidden; }   /* a filter brings the labels up under the nav: this line would show through it */
+.hint { margin: 4px 0 0; max-width: 44em; font-size: 15px; color: var(--bone); text-shadow: 0 1px 10px #050507; text-wrap: balance; }
+.touch-only { display: none; } @media (hover: none) { .touch-only { display: block; } .fine-only { display: none; } }
+.filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; }
+.chip { border: 1px solid #ffffff3d; background: #0a0910b8; padding: 11px 18px; min-height: 44px; cursor: pointer; touch-action: manipulation; border-radius: 99px; font: 500 14px var(--sans); color: var(--bone); transition: background .25s, color .25s, border-color .25s; }
+.chip:hover { border-color: var(--gold-hi); color: var(--gold-hi); }
 .chip.on { background: var(--gold); border-color: var(--gold); color: #1a1206; }
-@media (max-width: 860px) { .sec-head { grid-template-columns: auto 1fr; } .filters { grid-column: 1 / -1; } }
 
-/* ---------- I. Midgard: deeds carved as runestones ---------- */
-.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
-.card { grid-column: span 2; position: relative; display: flex; flex-direction: column; border-radius: 6px 6px 22px 22px; overflow: hidden;
-  background: linear-gradient(170deg, #1a1822, #0d0c12 60%); border: 1px solid var(--line); transition: border-color .4s, box-shadow .5s, transform .5s var(--ease); }
-.card::before { content: ""; position: absolute; inset: 6px; border: 1px solid #c9a45c1f; border-radius: 3px 3px 18px 18px; pointer-events: none; z-index: 3; } /* the carved inner groove */
-.card.wide { grid-column: span 3; }
-.card:hover { border-color: #c9a45c77; box-shadow: 0 24px 60px -24px #000, 0 0 40px -18px #c9a45c88; transform: translateY(-4px); }
+/* ---------- I. Midgard: the deeds ---------- */
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 56px 26px; }
+.card { grid-column: span 3; min-width: 0; position: relative; display: flex; flex-direction: column; }
+
+.card.solo { grid-column: 2 / span 4; }
+.card.tall { flex-direction: row; gap: 28px; align-items: stretch; }
+.card.tall .media { height: 420px; flex: none; }
+.card.tall .body { padding: 0; justify-content: center; } .card.tall .actions { margin-top: 0; }
 .card.hide { display: none; }
-@media (max-width: 1000px) { .card, .card.wide { grid-column: span 3; } }
-@media (max-width: 680px) { .card, .card.wide { grid-column: span 6; } }
-.media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; cursor: pointer; }
-.media img, .media video { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease), opacity .4s; }
-.card:hover .media img:not(.blur) { transform: scale(1.05); }
-.media.portrait img.fg, .media.portrait video { object-fit: contain; position: relative; }
-.media .blur { position: absolute; inset: 0; object-fit: cover; opacity: .45; }
-.media video.preview { position: absolute; inset: 0; opacity: 0; }
+.media { position: relative; aspect-ratio: var(--ratio, 16 / 9); overflow: hidden; background: #000; cursor: pointer; border-radius: 4px; }
+.media img, .media video { width: 100%; height: 100%; object-fit: cover; }
+.media video.preview { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; }
+/* one upright game, three moments of it, each in its own 9:16 door */
+.trio { background: none; -webkit-mask-image: linear-gradient(90deg, #000 31.64%, transparent 0 34.14%, #000 0 65.78%, transparent 0 68.36%, #000 0); mask-image: linear-gradient(90deg, #000 31.64%, transparent 0 34.14%, #000 0 65.78%, transparent 0 68.36%, #000 0); }
 .card.playing video.preview { opacity: 1; }
-.media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0005, transparent 30%, transparent 55%, #0d0c12); pointer-events: none; }
-.poster { width: 100%; height: 100%; display: grid; place-content: center; text-align: center; gap: 8px; padding: 20px; background-size: cover; background-position: center; }
-.poster b { font: 700 24px var(--display); letter-spacing: .04em; }
-.poster small { font: 12px var(--mono); color: var(--mist); }
-.badge { position: absolute; top: 14px; left: 14px; z-index: 4; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 10px; border-radius: 3px; background: #050507cc; border: 1px solid #ffffff1f; }
-.badge.live { color: var(--gold-hi); border-color: #c9a45c88; }
-.body { position: relative; padding: 18px 24px 26px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-.runeband { display: block; overflow: hidden; white-space: nowrap; text-overflow: clip; font: 13px var(--rune); letter-spacing: .32em; color: #c9a45c55; border-bottom: 1px solid #c9a45c22; padding-bottom: 8px; transition: color .5s, text-shadow .5s; }
-.card:hover .runeband { color: var(--gold-hi); text-shadow: 0 0 12px #c9a45c; }
-.kicker { font: 500 11px var(--mono); color: var(--tint, var(--gold)); text-transform: uppercase; letter-spacing: .12em; display: flex; align-items: center; gap: 8px; }
-.kicker::before { content: ""; width: 14px; height: 1px; background: currentColor; }
-.card h3 { margin: 0; font: 700 22px/1.2 var(--display); letter-spacing: .02em; }
-.card p { margin: 0; color: var(--mist); font-size: 15px; }
-.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.tools span { font: 11px var(--mono); padding: 3px 8px; border-radius: 3px; background: #ffffff08; border: 1px solid #ffffff10; color: #cfc8d9; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
-.actions .btn { padding: 9px 20px; font-size: 11px; }
+.media::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff24; transition: box-shadow .4s; pointer-events: none; }
+.media:hover::after { box-shadow: inset 0 0 0 1px var(--gold-hi); }
+/* drawn deeds: the lines draw themselves as the card arrives */
+.art { display: block; width: 100%; height: 100%; background: radial-gradient(80% 90% at 50% 45%, color-mix(in oklab, var(--tint) 16%, #0b0a10), #08070c); }
+.art .s { fill: none; stroke: color-mix(in oklab, var(--tint) 45%, var(--gold-hi)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.art .thin { stroke-width: 1; opacity: .45; stroke-dasharray: 5 5; } .art .hot { stroke: var(--gold-hi); stroke-width: 2.6; }
+.art .f { fill: #ffffff08; } .art .d { fill: color-mix(in oklab, var(--tint) 45%, var(--gold-hi)); opacity: .75; } .art .live { fill: none; stroke: var(--gold-hi); stroke-width: 2; }
+.art text { font: 500 25px var(--sans); fill: var(--gold-hi); text-anchor: end; font-variant-numeric: tabular-nums; }
+.art .solid { stroke: #0a0910; stroke-width: 1.4; stroke-linejoin: round; } .art .s0 { fill: #0a0910; } .art .s1 { fill: #f4dba0; } .art .s2 { fill: #8a6a34; } .art .s3 { fill: #c9a45c; }
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  .art [pathLength]:not(.solid) { stroke-dasharray: 1; animation: draw linear both; animation-timeline: view(); animation-range: entry 20% cover 42%; }
+  .art .solid { animation: extrude linear both; animation-timeline: view(); animation-range: entry 90% cover 48%; } } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes extrude { from { opacity: 0; transform: translate(-60px, 34px); } to { opacity: 1; transform: none; } }
+.body { position: relative; z-index: 0; min-width: 0; padding: 20px 0 0; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.card h3 { margin: 0; font: 700 23px/1.15 var(--display); letter-spacing: .01em; text-wrap: balance; }
+.kicker { font: 500 14px var(--sans); color: color-mix(in oklab, var(--tint, var(--gold)) 62%, var(--bone)); }
+.body::before { content: ""; position: absolute; z-index: -1; inset: -54px -60px; background: radial-gradient(closest-side, #07060cbf 45%, #07060c00); pointer-events: none; }   /* text stays readable where the sky is still bright */
+.card p { margin: 0; color: #d9d3de; font-size: 16px; text-wrap: pretty; }
+.card p.tools, .details p.tools { margin: 0; font-size: 14px; color: var(--mist); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; }
+.actions .btn { padding: 11px 22px; font-size: 12px; min-height: 40px; }
+.size { font-size: 13px; color: var(--mist); margin-left: 6px; }
+.runeband { display: block; overflow: hidden; white-space: nowrap; font: 14px var(--rune); letter-spacing: .32em; color: #f4dba04d; padding-top: 12px; transition: color .5s; }
+.card:hover .runeband { color: var(--gold-hi); }
+
+/* the four playable worlds: portals that open as you reach them, their own gameplay running inside */
+.portal { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 370px); align-items: center; gap: clamp(28px, 4vw, 64px); min-height: min(62vh, 640px); }
+.portal .media { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+@media (min-width: 1001px) { .portal .media { margin-left: calc(-1 * var(--portal-bleed)); } .portal.flip .media { margin-left: 0; margin-right: calc(-1 * var(--portal-bleed)); }
+  .portal.flip { grid-template-columns: minmax(300px, 370px) minmax(0, 1fr); } .portal.flip .media { order: 2; } }
+@media (max-width: 1519px) { .portal { --portal-bleed: 0px; } }   /* a few pixels of bleed would look like a mistake */
+:root { --portal-bleed: clamp(0px, calc((100vw - var(--max)) / 2 - 100px), 200px); }
+.portal .body { padding: 0; gap: 14px; flex: none; }
+.portal h3 { font-size: clamp(30px, 3.1vw, 46px); font-weight: 900; line-height: 1.04; }
+.portal .kicker { font-size: 15px; }
+.portal p { font-size: 17px; }
+.portal .actions .btn { padding: 14px 26px; font-size: 13px; }
+.portal .size { flex-basis: 100%; margin: 4px 0 0; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .portal .media { animation: gate linear both; animation-timeline: view(); animation-range: entry 0% entry 80%; }
+  }
+}
+@keyframes gate { from { clip-path: polygon(47% 12%, 53% 12%, 53% 88%, 47% 88%); } 40% { clip-path: polygon(38% 4%, 62% 4%, 62% 96%, 38% 96%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@media (max-width: 1000px) {
+  .portal { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 22px; }
+  .portal .media { margin-inline: -18px; }
+}
+@media (max-width: 1000px) { .card.tall, .card.tall.solo { grid-column: 1 / -1; } }
+@media (max-width: 680px) { .card:not(.portal), .card.tall { grid-column: 1 / -1; } .card.tall { flex-direction: column; gap: 20px; } .card.tall .media { height: min(62svh, 520px); align-self: flex-start; } }
+/* a deed reached from a CV link is marked in gold for a moment */
+.card.summoned .media::after { animation: summon 1.8s ease-out 2; }
+@keyframes summon { 0%, 100% { box-shadow: inset 0 0 0 1px #ffffff24; } 40% { box-shadow: inset 0 0 0 4px var(--gold-hi); } }
 
 /* ---------- II. Mímir's Well ---------- */
-.well { position: relative; margin: 0 auto 50px; max-width: 900px; text-align: center; }
-#well { width: 100%; height: 280px; display: block; cursor: crosshair; }
-.well figcaption { margin-top: 6px; font: italic 500 20px var(--serif); color: var(--mist); }
-.well figcaption span { display: block; font-size: 11px; font-style: normal; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-top: 6px; }
-.path { position: relative; display: grid; grid-template-columns: 90px 1fr; }
+.well { position: relative; margin: -14vh auto 70px; max-width: 1060px; text-align: center; }
+.well-3d { width: 100%; height: 500px; cursor: crosshair; touch-action: pan-y; }
+.well-3d canvas { width: 100%; height: 100%; display: block; -webkit-mask-image: radial-gradient(closest-side ellipse at 50% 50%, #000 64%, transparent 100%); mask-image: radial-gradient(closest-side ellipse at 50% 50%, #000 64%, transparent 100%); }
+#well { display: none; width: 100%; height: 300px; cursor: crosshair; }
+html.no-well3d .well-3d { display: none; } html.no-well3d #well { display: block; }
+.well figcaption { margin-top: 6px; font: italic 500 21px var(--serif); color: var(--bone); }
+.well figcaption span { display: block; font: 14px var(--sans); color: var(--mist); margin-top: 6px; }
+.well figcaption span::first-letter { text-transform: uppercase; }
+.path { position: relative; display: grid; grid-template-columns: 90px 1fr; max-width: 980px; margin: 0 auto; }
 .flight { position: absolute; left: 0; top: 0; width: 90px; height: 100%; overflow: visible; }
-.flight path { fill: none; stroke: #c9a45c55; stroke-width: 1.2; stroke-dasharray: 3 7; vector-effect: non-scaling-stroke; }
+.flight path { fill: none; stroke: #f4dba077; stroke-width: 1.2; stroke-dasharray: 3 7; vector-effect: non-scaling-stroke; }
 .stops { grid-column: 2; list-style: none; margin: 0; padding: 0; }
-.stops li { position: relative; padding: 26px 0 34px; border-bottom: 1px solid var(--line); }
-.stops li::before { content: "ᛟ"; position: absolute; left: -58px; top: 26px; width: 22px; height: 22px; display: grid; place-items: center; font: 13px var(--rune); color: var(--gold); border: 1px solid var(--gold); border-radius: 50%; background: var(--void); }
-.stops h3 { margin: 0 0 8px; font: 700 22px var(--display); letter-spacing: .02em; }
-.stops p { margin: 0 0 8px; color: var(--mist); max-width: 780px; }
-.when { color: var(--gold) !important; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
-.tags { font-size: 12px; color: #cfc8d9 !important; }
-#pathRaven { position: absolute; left: 0; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px; z-index: 2; overflow: visible; }
-@media (max-width: 680px) { .path { grid-template-columns: 44px 1fr; } .flight { width: 44px; } .stops li::before { left: -36px; } #well { height: 200px; } }
+.stops li { position: relative; padding: 38px 0 44px; border-bottom: 1px solid var(--line); }
+.stops li:last-child { border-bottom: 0; }
+.stops h3 { margin: 0 0 4px; font: 700 clamp(21px, 2.3vw, 30px)/1.15 var(--display); text-wrap: balance; }
+.stops p { margin: 0 0 12px; color: #e2dce7; text-shadow: 0 1px 8px #050507; max-width: 68ch; }
+.stops li { display: flex; flex-direction: column; } .stops h3 { order: -1; }
+.stops .when { color: var(--gold-hi); font-size: 15px; font-weight: 500; }
+.stops .tags { font-size: 14px; color: #d9d3de; margin: 0; }
+#pathRaven { position: absolute; left: 0; top: 0; width: 90px; height: 90px; margin: -45px 0 0 -45px; z-index: 2; }
+@media (max-width: 680px) { .path { grid-template-columns: 44px 1fr; } .flight { width: 44px; } .well-3d { height: 320px; } #well { height: 200px; } .well { margin-top: -8vh; } }
 
-/* ---------- III. Nidavellir: the forge ---------- */
-.forge::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -40px; height: 360px; z-index: -1; pointer-events: none;
-  background: radial-gradient(50% 60% at 50% 100%, #ff7a2e2e, #8e2f2f14 50%, transparent 75%); }
+/* ---------- III. Nidavellir: the forge. forge.js draws a hammered iron plate behind every tool ---------- */
 .embers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
-.embers i { position: absolute; bottom: 0; left: calc(var(--x) * 1%); width: 3px; height: 3px; border-radius: 50%; background: #ffb066; box-shadow: 0 0 8px 2px #ff7a2e;
-  opacity: 0; animation: ember var(--d, 6s) linear var(--dl, 0s) infinite; animation-play-state: paused; }
+.embers i { position: absolute; bottom: 0; left: calc(var(--x) * 1%); width: 3px; height: 3px; border-radius: 50%; background: #ffb066; opacity: 0; animation: rise var(--d, 6s) linear var(--dl, 0s) infinite; animation-play-state: paused; }
 .forge.live .embers i { animation-play-state: running; }
-@keyframes ember { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translate(var(--dx, 20px), -520px); opacity: 0; } }
-.forge-lore { margin: -20px 0 30px; font: italic 500 20px var(--serif); color: var(--mist); }
-.forge-lore span { font-size: 11px; font-style: normal; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-left: 10px; }
-.hoard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-.trove { padding: 22px; border-radius: 6px; border: 1px solid var(--line); background: linear-gradient(180deg, #15121a, #0b0a0f); }
-.trove h3 { margin: 0 0 14px; font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
-.trove ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; }
-.trove li { font-size: 13.5px; padding: 6px 11px; border-radius: 3px; background: #ffffff07; border: 1px solid #ffffff12; color: #ddd6e6;
-  transition: border-color .6s, color .6s, background .6s, box-shadow .6s; cursor: default; }
-.trove li:hover, .trove li.hot { border-color: #ff9a4d; color: #fff3e0; background: #ff7a2e1f; box-shadow: 0 0 18px -4px #ff7a2e, inset 0 0 10px #ff7a2e33; transition-duration: .15s; }
-@media (max-width: 1000px) { .hoard { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 560px) { .hoard { grid-template-columns: 1fr; } }
+@keyframes rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translate(var(--dx, 20px), -720px); opacity: 0; } }
+.hoard { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 46px 44px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.iron { position: absolute; left: -80px; top: -80px; pointer-events: none; }
+.trove { position: relative; }
+.trove h3 { margin: 0 0 16px; font: italic 500 25px/1.2 var(--serif); color: #ffd9b0; transition: color .8s; }
+.trove.done h3 { color: var(--gold-hi); }
+.trove ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 13px 14px; }
+.trove li { flex: 1 0 auto; }
+.trove button { display: grid; place-items: center; width: 100%; min-height: 52px; border: 0; background: none; padding: 8px 29px; font: 700 15px/1.15 var(--display); letter-spacing: .03em; text-align: center; cursor: default;
+  color: #ece6dc; text-shadow: 0 1px 1px #000, 0 0 5px #000c, 0 -1px 0 #0009; transition: color .06s; }
+.trove button.inlaid { color: #ffd98a; }
+.trove button.hot { color: #2b0d02; text-shadow: 0 1px 0 #ffe9b466; }
+html:not(.iron-on) .trove button { background: linear-gradient(#35323a, #1a181d); box-shadow: inset 0 1px 0 #ffffff26, 0 4px 10px #0008; border-radius: 4px; }
+.proof { position: sticky; bottom: 18px; z-index: 4; width: fit-content; max-width: 100%; min-height: 62px; margin: 34px auto 0; padding: 9px 12px 9px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; border: 1px solid #ff9a4d66; border-radius: 4px; background: #120b09; box-shadow: 0 10px 34px #000a; visibility: hidden; opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .4s var(--ease), visibility .3s; }
+.proof.on { visibility: visible; opacity: 1; transform: none; }
+.proof span { margin-right: 8px; font: italic 500 19px var(--serif); color: #ffd9b0; } .proof b { font: 700 15px var(--display); font-style: normal; color: var(--bone); }
+.proof :is(button, a, i) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #f4dba055; border-radius: 3px; background: #241812; color: var(--gold-hi); font: 600 14px var(--sans); text-decoration: none; animation: quench 1.1s ease-out calc(var(--i) * 70ms) backwards; }
+.proof i { background: none; border-style: dashed; } .proof :is(button, a):hover { background: var(--gold); color: #1a1206; }
+@keyframes quench { from { background: #ff7a2e; border-color: #ffd98a; color: #2b0d02; box-shadow: 0 0 26px #ff7a2e; } }
+.dwarf-hammer { position: absolute; left: 0; top: 0; z-index: 3; width: 236px; max-width: none; height: auto; margin: -121px 0 0 -31px; transform-origin: 91.3% 61%; pointer-events: none; opacity: 0; transition: opacity .35s; filter: drop-shadow(0 14px 10px #0009); }
+.dwarf-hammer.up { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { html.iron-on .hoard, html.iron-on .hoard * { cursor: none; } html.iron-on:has(.hoard:hover) .cursor { opacity: 0; } }
+@media (max-width: 1100px) { .hoard { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) { .hoard { grid-template-columns: 1fr; gap: 34px; } .trove button { padding: 8px 25px; font-size: 14.5px; } .iron { left: -80px; } .dwarf-hammer { width: 170px; margin: -87px 0 0 -23px; } }
 
 /* ---------- IV. Dusk: Odin and the return of the ravens ---------- */
 .dusk { padding-bottom: 110px; }
-.dusk-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
-.odin { position: relative; margin: 0; width: 100%; aspect-ratio: 1; max-height: 86vh; }
-.odin svg, .odin-3d { position: absolute; inset: 0; width: 100%; height: 100%; }
-.odin-back .body path { fill: #030305; }
-.odin-back .gungnir { fill: #08080c; }
-.odin-back .gungnir .spear-runes { fill: none; stroke: #c9a45c; stroke-width: 1.3; opacity: .35; transition: opacity 1.4s; }
-.odin.awake .gungnir .spear-runes { opacity: .9; }
-.odin-back .rim path { stroke-width: 1.6; }
-.odin-back .hat path { fill: #040406; }
-.odin-back .beard path { fill: #0e0e15; }
-.odin-back .beard .strands { fill: none; stroke: #8f9ae0; stroke-opacity: .22; stroke-width: 1; }
-.odin-back .valknut path { stroke: var(--gold); stroke-width: 1.6; opacity: .25; transition: opacity 1.6s, filter 1.6s; }
-.odin.awake .valknut path { opacity: .9; }
-.odin-back .face-light { opacity: 0; transition: opacity 1.6s; }
-.odin.awake .face-light { opacity: .45; }
-.odin-eye { opacity: .12; transition: opacity 1.6s; }
-.odin.awake .odin-eye { opacity: 1; }
-#mantle { fill: #030305; }
-.small-lore { font-size: clamp(20px, 2.2vw, 26px); text-align: left; margin: 0 0 26px; }
-.scroll-form { position: relative; display: grid; gap: 18px; padding: 30px; border-radius: 6px; border: 1px solid #c9a45c44; background: linear-gradient(180deg, #17141e, #0d0b12); }
-.scroll-form::before, .scroll-form::after { content: "ᚱ"; position: absolute; top: 12px; font: 14px var(--rune); color: #c9a45c66; }
-.scroll-form::before { left: 14px; } .scroll-form::after { right: 14px; }
-.scroll-form label { display: grid; gap: 6px; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--mist); }
-.scroll-form input, .scroll-form textarea { font: 16px var(--sans); text-transform: none; letter-spacing: 0; color: var(--bone); background: transparent; border: 0;
-  border-bottom: 1px solid var(--line2); padding: 8px 2px; resize: vertical; transition: border-color .3s; }
-.scroll-form input:focus, .scroll-form textarea:focus { outline: none; border-color: var(--gold); }
-.scroll-form .btn { justify-self: start; }
-.hp { position: absolute; left: -9999px; }
-.scroll-form.is-sent > label, .scroll-form.is-sent > button[type=submit], .scroll-form.is-sent > #form-status { display: none; }
-.sent { display: grid; gap: 10px; justify-items: start; outline: none; }
-.sent[hidden] { display: none; }
-.sent h3 { margin: 0; font: 700 26px var(--display); letter-spacing: .03em; }
-.sent p { margin: 0; color: var(--mist); }
-.sent b { color: var(--bone); font-weight: 500; overflow-wrap: anywhere; }
-.seal { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; font: 24px var(--rune); color: #2a1606; background: radial-gradient(circle at 35% 30%, #c0564c, #7e2a24 70%); }
-.links { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 14px; }
-.links a { text-decoration: none; border-bottom: 1px solid var(--line2); transition: border-color .25s, color .25s; }
-.links a:hover { border-color: var(--gold); color: var(--gold-hi); }
-#courier, .flyer { position: fixed; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; z-index: 60; pointer-events: none; overflow: visible; }
-#courier { opacity: 0; }
-@media (max-width: 900px) { .dusk-grid { grid-template-columns: 1fr; } .odin { max-width: 560px; margin: 0 auto; } }
-
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; max-width: var(--max); margin: 0 auto; padding: 30px 18px 44px;
-  border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); letter-spacing: .06em; }
-.foot .sig b { font: 400 15px var(--rune); color: var(--gold); letter-spacing: .2em; margin-right: 10px; }
-.foot a { text-decoration: none; } .foot a:hover { color: var(--gold); }
-.motto { font: italic 500 15px var(--serif); color: var(--mist); letter-spacing: .02em; }
-.motto small { font: 11px var(--mono); color: var(--dim); margin-left: 6px; letter-spacing: .08em; }
-
-/* ---------- modal ---------- */
-.modal { position: fixed; inset: 0; z-index: 80; background: #050507f5; display: flex; flex-direction: column; }
-.modal[hidden] { display: none; }
-.modal-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
-.spacer { flex: 1; }
-.icon { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--line2); background: var(--obsidian); }
-.icon:hover { border-color: var(--gold); }
-.modal-body { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; overflow: auto; }
-.modal-body iframe { width: 100%; height: 100%; border: 0; border-radius: 8px; background: #000; }
-.modal-body video { max-height: 100%; max-width: 100%; border-radius: 8px; background: #000; }
-.details { max-width: 860px; width: 100%; align-self: start; padding: 10px 0 40px; }
-.details h3 { font: 700 clamp(28px, 4vw, 44px)/1.1 var(--display); margin: 8px 0 14px; letter-spacing: .02em; }
-.details ul { padding-left: 20px; color: #d6cfdf; }
-.details li { margin-bottom: 8px; }
-.details li::marker { color: var(--gold); }
-.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 22px 0; }
-.gallery img { border-radius: 8px; border: 1px solid var(--line); }
-.note { font-size: 13px; color: var(--mist); }
-
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
-
-/* the tree owns the left margin on wide screens: content steps aside for it */
-@media (min-width: 1180px) {
-  main, .foot { padding-left: max(18px, calc(170px - (100vw - var(--max)) / 2)); }
-  .tree { left: 18px; }
-}
-@media (max-width: 700px) { .birds { width: 100vw; height: 64vh; margin-top: -24vh; } .runes { margin-top: -24vh; } .hero-copy { padding-top: 34vh; } }
-
-/* ---------- v4: 3D Odin, 3D well ---------- */
-.odin { aspect-ratio: 1; max-height: 86vh; background: radial-gradient(50% 45% at 50% 40%, #2b204a66, transparent 70%); }
-.odin-3d { position: absolute; inset: 0; }
-.odin-cap { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); opacity: 0; transition: opacity 1.4s; }
-.odin.awake .odin-cap { opacity: 1; color: var(--gold); }
-.well-3d { display: block; width: 100%; height: 340px; cursor: crosshair; }
-#well { display: none; }
-html.no-webgl #well { display: block; } html.no-webgl .well-3d { display: none; }
-@media (max-width: 680px) { .well-3d { height: 240px; } }
-.foot .credits { flex-basis: 100%; margin: 6px 0 0; font-size: 11px; color: var(--dim); letter-spacing: .02em; }
-.foot .credits a { color: var(--mist); }
-
-/* ---------- v5: 2D Odin silhouette, sprite ravens, drawn well eye ---------- */
-.well-3d { display: none !important; }
-#well { display: block !important; height: 300px; }
-.sprite { display: block; width: 120px; height: 120px; background: url(crow-fly.webp) 0 0 / 1200% 100% no-repeat; animation: flap .44s steps(12, jump-none) infinite; pointer-events: none; }
-@keyframes flap { to { background-position: 100% 0; } }
-.flyer { position: fixed; left: 0; top: 0; margin: -60px 0 0 -60px; z-index: 60; }
-.flyer.ambient { z-index: 1; }
-#pathRaven { position: absolute; left: 0; top: 0; width: 90px; height: 90px; margin: -45px 0 0 -45px; z-index: 2; }
-#courier { opacity: 0; }
-.odin { position: relative; aspect-ratio: 1; max-height: 86vh; margin: 0 auto; background: radial-gradient(48% 44% at 50% 40%, #2b204a55, transparent 70%); }
+.dusk-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 50px; align-items: center; }
+.odin { position: relative; width: min(100%, 86vh, 86svh); aspect-ratio: 1 / 1; margin: 0 auto; }
+.odin::before { content: ""; position: absolute; inset: 0; background: url(odin-cloak.webp?v=1) 0 0 / 100% 100%; }   /* the cloak in odin.webp fades out early: this copy, baked twice as dense, makes his body solid again, soft only at the hem */
 .odin img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.raven-perch { opacity: 0; transform: translateY(-3%); transition: opacity .45s, transform .55s cubic-bezier(.3, 1.6, .5, 1); }
-.raven-perch.landed { opacity: 1; transform: none; }
-.glint { position: absolute; width: .9%; aspect-ratio: 1; margin: -.45% 0 0 -.45%; border-radius: 50%; background: #fff0c4; opacity: 0;
-  box-shadow: 0 0 6px 2px #ffcf73, 0 0 18px 6px #e3a83c88; transition: opacity .8s; pointer-events: none; }
-.glint.rv.on { opacity: 1; }
-.glint.rv { animation: blink 6s infinite; }
-.odin-eye { width: 1.25%; margin: -.62% 0 0 -.62%; box-shadow: 0 0 8px 3px #ffd27a, 0 0 30px 10px #e3a83caa, 0 0 70px 24px #c9a45c44; transition: opacity 1.8s; }
-.odin.awake .odin-eye { opacity: 1; animation: ember 3.2s ease-in-out infinite; }
-.odin.flare .odin-eye { animation: flare .9s ease-out; }
+.odin img.raven-perch { inset: auto; width: 22%; height: auto; z-index: 2; opacity: 0; transform: translateY(-3%); transition: opacity .45s, transform .55s cubic-bezier(.3, 1.6, .5, 1); }
+.odin img.raven-perch.landed { opacity: 1; transform: none; }
+.glint { position: absolute; z-index: 3; width: .9%; aspect-ratio: 1; margin: -.45% 0 0 -.45%; border-radius: 50%; background: #fff0c4; opacity: 0; box-shadow: 0 0 6px 2px #ffcf73, 0 0 18px 6px #e3a83c88; transition: opacity .8s; pointer-events: none; }
+.glint.rv.on { opacity: 1; } .glint.rv { animation: blink 6s infinite; }
 @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
-@keyframes ember { 50% { box-shadow: 0 0 10px 4px #ffd27a, 0 0 38px 14px #e3a83ccc, 0 0 90px 30px #c9a45c55; } }
-@keyframes flare { 30% { box-shadow: 0 0 14px 6px #fff0c4, 0 0 60px 22px #ffcf73, 0 0 140px 50px #c9a45c88; } }
-.odin-cap { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); opacity: 0; transition: opacity 1.4s; }
-.odin.awake .odin-cap { opacity: 1; color: var(--gold); }
-
-/* ---------- v6: Mímir's Well in 3D (standing stones, Yggdrasil's roots, the rune-eye of light under the water) ---------- */
-.well-3d { display: block !important; width: 100%; height: 440px; cursor: crosshair; touch-action: pan-y; }
-.well-3d canvas { width: 100%; height: 100%; display: block; }
-#well { display: none !important; }
-html.no-well3d .well-3d { display: none !important; } html.no-well3d #well { display: block !important; }
-@media (max-width: 680px) { .well-3d { height: 300px; } }
-
-/* ---------- v7: hand-drawn Odin the Wanderer; ravens stand whole on his shoulders ---------- */
-.odin img.raven-perch { inset: auto; width: 22%; height: auto; z-index: 2; filter: drop-shadow(0 4px 6px #000a); }
-.odin .glint { z-index: 3; }
-
-/* v8: the eye is an almond of gold the exact width of the model's eye (3.6% of the frame) */
-.odin .odin-eye { width: 3.6%; aspect-ratio: 2.4; margin: 0; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, #fff4cf, #ffc45e 45%, #e3892a 75%, transparent); box-shadow: 0 0 10px 2px #ffb84d, 0 0 34px 8px #e3a83c88, 0 0 80px 22px #c9a45c33; }
-
-/* ---------- v9: Odin blends into the dusk; the live 3D ravens stand on his shoulders; his eye opens as a point of light ---------- */
-.odin { background: none !important; }
 #raven3d.on-dusk { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
 html.ravens-3d .odin .raven-perch, html.ravens-3d .odin .glint.rv { display: none; }
 .odin .odin-eye { width: 1.2%; aspect-ratio: 1.5; margin: 0; border-radius: 50%; opacity: 0;
   background: radial-gradient(closest-side, #fffbe9, #ffe2a0 40%, #ffbe58 70%, transparent);
   box-shadow: 0 0 5px 1px #ffd27a, 0 0 18px 5px #e3a83c99, 0 0 46px 14px #c9a45c33;
   transform: translate(-50%, -50%) scaleY(.06); transition: transform 1.1s cubic-bezier(.2, .9, .25, 1) .15s, opacity .5s; }
-.odin.awake .odin-eye { opacity: 1; transform: translate(-50%, -50%) scaleY(1); }
-.odin.awake .odin-eye { animation: eyelight 3.4s ease-in-out 1.3s infinite; }
+.odin.awake .odin-eye { opacity: 1; transform: translate(-50%, -50%) scaleY(1); animation: eyelight 3.4s ease-in-out 1.3s infinite; }
 .odin.awake.flare .odin-eye { animation: eyeflare .9s ease-out; }
 @keyframes eyelight { 50% { box-shadow: 0 0 7px 2px #ffe2a0, 0 0 24px 7px #e3a83caa, 0 0 56px 18px #c9a45c44; } }
 @keyframes eyeflare { 30% { box-shadow: 0 0 9px 3px #fff0c4, 0 0 34px 10px #ffcf73, 0 0 80px 26px #c9a45c66; } }
-
-/* ---------- v10: he raises his head (12 frames rendered in Blender) before his eye opens ---------- */
-.odin .odin-head { position: absolute; left: 0; top: 0; width: 100%; height: 62%; display: none; pointer-events: none; z-index: 1;
-  background: no-repeat 0 0 / 100% 1200%; }
+/* he raises his head (12 frames rendered in Blender) before his eye opens */
+.odin .odin-head { position: absolute; left: 0; top: 0; width: 100%; height: 62%; display: none; pointer-events: none; z-index: 1; }
 .odin.bowed .odin-head { display: block; }
 .odin.bowed .odin-sil { clip-path: inset(62% 0 0 0); }
 .odin .perch-flyer { position: absolute; left: 0; top: 0; margin: -60px 0 0 -60px; z-index: 4; }
-
-/* ---------- v11: Odin's figure is always a true square (short or landscape screens used to squash it) ---------- */
-.odin { width: min(100%, 86vh, 86svh) !important; max-height: none !important; aspect-ratio: 1 / 1; margin-inline: auto !important; }
-@media (max-width: 900px) { .odin { width: min(100%, 560px, 86vh, 86svh) !important; } }
-html.in-modal .cursor { display: none !important; }
-
-/* ---------- v12: the well fades into the page at its edges (its mist and glow used to stop at a hard rectangle) ---------- */
-.well-3d canvas { -webkit-mask-image: radial-gradient(closest-side ellipse at 50% 50%, #000 64%, transparent 100%); mask-image: radial-gradient(closest-side ellipse at 50% 50%, #000 64%, transparent 100%); }
-/* v13: six forge troves in a 3 x 2 grid */
-.hoard { grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 1000px) { .hoard { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 560px) { .hoard { grid-template-columns: 1fr; } }
-/* v13: a send that failed - clear, with a way forward */
-.send-fail { margin-top: 4px; padding: 14px 16px; border: 1px solid #ff7a5c88; border-radius: 6px; background: #2a0f0a99; color: #f3dcd4; font-size: 14px; line-height: 1.5; text-align: left; }
-.send-fail p { margin: 0 0 10px; } .send-fail .sf-title { font: 700 15px var(--display); letter-spacing: .04em; color: #ffb39e; margin-bottom: 4px; }
+.odin-cap { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 13px; color: var(--mist); opacity: 0; transition: opacity 1.4s; }
+.odin.awake .odin-cap { opacity: 1; }
+.small-lore { font-size: clamp(21px, 2.2vw, 27px); text-align: left; margin: 0 0 26px; }
+.scroll-form { position: relative; display: grid; gap: 20px; padding: 32px; border-radius: 6px; border: 1px solid #f4dba04d; background: #0c0910e8; }
+.scroll-form label { display: grid; gap: 6px; font: 500 14px var(--sans); color: var(--mist); }
+.scroll-form input, .scroll-form textarea { font: 16px var(--sans); color: var(--bone); background: #ffffff0d; border: 1px solid var(--line2); border-radius: 4px; padding: 11px 13px; resize: vertical; transition: border-color .3s, background .3s; }
+.scroll-form input:focus, .scroll-form textarea:focus { outline: none; border-color: var(--gold-hi); background: #ffffff14; }
+.scroll-form .btn { justify-self: start; }
+.scroll-form .hp { position: absolute; left: -9999px; }
+#form-status:empty { display: none; } #form-status { margin: 0; }
+.scroll-form.is-sent > label, .scroll-form.is-sent > button[type=submit], .scroll-form.is-sent > #form-status { display: none; }
+.sent { display: grid; gap: 10px; justify-items: start; outline: none; }
+.sent[hidden] { display: none; }
+.sent h3 { margin: 0; font: 700 26px var(--display); }
+.sent p { margin: 0; color: var(--mist); }
+.sent b { color: var(--bone); font-weight: 500; overflow-wrap: anywhere; }
+.seal { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; font: 24px var(--rune); color: #2a1606; background: radial-gradient(circle at 35% 30%, #c0564c, #7e2a24 70%); }
+/* a send that failed: clear, with a way forward */
+.send-fail { margin-top: 4px; padding: 14px 16px; border: 1px solid #ff7a5c88; border-radius: 6px; background: #2a0f0a; color: #f3dcd4; font-size: 14px; line-height: 1.5; }
+.send-fail p { margin: 0 0 10px; } .send-fail .sf-title { font: 700 15px var(--display); color: #ffb39e; margin-bottom: 4px; }
 .sf-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.sf-retry { cursor: pointer; padding: 8px 16px; border-radius: 3px; border: 1px solid var(--gold); background: linear-gradient(180deg, #f2cf86, #c9a45c); color: #140c02; font: 600 13px var(--sans); }
+.sf-retry { padding: 8px 16px; border-radius: 3px; border: 1px solid var(--gold); background: linear-gradient(180deg, #f2cf86, #c9a45c); color: #140c02; font: 600 13px var(--sans); }
 .sf-mail { color: var(--gold-hi); font-size: 13px; }
-.shake { animation: formShake .42s cubic-bezier(.36,.07,.19,.97); }
+.shake { animation: formShake .42s cubic-bezier(.36, .07, .19, .97); }
 @keyframes formShake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
-/* v14 polish: themed scrollbar + caret; tablets never leave a lone half-width deed */
-html { scrollbar-color: #c9a45c66 #050507; }
-input, textarea { caret-color: var(--gold-hi); }
-@media (max-width: 1000px) and (min-width: 681px) { .card:last-child:nth-child(odd) { grid-column: span 6; } }
-/* v15: a deed reached from a CV link is marked in gold for a moment */
-.card.summoned { border-color: var(--gold); box-shadow: 0 22px 60px -18px #c9a45caa; animation: summon 1.8s ease-out 2; }
-@keyframes summon { 0% { box-shadow: 0 22px 60px -18px #c9a45c00; } 40% { box-shadow: 0 26px 80px -12px #e3a83ccc; } 100% { box-shadow: 0 22px 60px -18px #c9a45caa; } }
+.links { list-style: none; padding: 0; margin: 15px 0 0; display: flex; flex-wrap: wrap; gap: 0 24px; font-size: 15px; }
+.links a { text-decoration-color: #f4dba088; text-underline-offset: 5px; text-decoration-thickness: 1px; transition: color .25s; }
+.links a:hover { color: var(--gold-hi); }
+@media (max-width: 900px) { .dusk-grid { grid-template-columns: 1fr; } .odin { width: min(100%, 560px, 86vh, 86svh); } .scroll-form { padding: 24px 20px; } }
+
+/* ---------- flying ravens (12-frame sprite) ---------- */
+.sprite { display: block; width: 120px; height: 120px; background: url(crow-fly.webp) 0 0 / 1200% 100% no-repeat; animation: flap .44s steps(12, jump-none) infinite; pointer-events: none; }
+@keyframes flap { to { background-position: 100% 0; } }
+#courier, .flyer { position: fixed; left: 0; top: 0; margin: -60px 0 0 -60px; z-index: 60; }
+.flyer { z-index: 30; }
+.flyer.ambient { z-index: 1; }
+#courier { opacity: 0; }
+
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; max-width: var(--max); margin: 0 auto; padding: 30px 18px 44px; border-top: 1px solid var(--line); font-size: 13px; color: var(--mist); }
+.foot .sig b { font: 400 15px var(--rune); color: var(--gold-hi); letter-spacing: .2em; margin-right: 10px; }
+.foot a { text-underline-offset: 4px; } .foot a:hover { color: var(--gold-hi); }
+.motto { font: italic 500 17px var(--serif); }
+.motto small { font: 13px var(--sans); color: var(--mist); margin-left: 6px; }
+.foot .credits { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; color: var(--mist); }
+
+/* ---------- modal ---------- */
+.modal { position: fixed; inset: 0; z-index: 80; background: #070609; display: flex; flex-direction: column; }
+.modal[hidden] { display: none; }
+.modal-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.spacer { flex: 1; }
+.icon { width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--line2); background: var(--obsidian); }
+.icon:hover { border-color: var(--gold-hi); color: var(--gold-hi); }
+.modal-body { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; overflow: auto; overscroll-behavior: contain; }
+/* a build plays in its own shape: the largest frame of that ratio that fits */
+.modal-body.playing { position: relative; container-type: size; padding: 0; overflow: hidden; background: #000; }
+.frame { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(100cqw, 100cqh * var(--w) / var(--h)); aspect-ratio: var(--w) / var(--h); background: #000; }
+.frame iframe, .frame video { display: block; width: 100%; height: 100%; border: 0; }
+.turn { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {   /* wide builds lie on their side on an upright phone, as big as they go */
+  .frame:not(.upright) { width: min(100cqh, 100cqw * var(--w) / var(--h)); rotate: 90deg; }
+  .frame:not(.upright) + .turn { display: block; position: relative; z-index: 1; margin: 0; padding: 12px 20px; border-radius: 99px; background: #050507d9; color: var(--bone); font: 500 15px var(--sans); rotate: 90deg; pointer-events: none; animation: turn 4.5s ease forwards; }
+}
+@keyframes turn { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+.details { max-width: 1240px; width: 100%; align-self: start; display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(24px, 4vw, 60px); align-items: start; padding: clamp(8px, 4vh, 48px) 0 48px; }
+.details.tall { grid-template-columns: minmax(0, 380px) minmax(0, 640px); justify-content: center; }
+.lead.drawn { aspect-ratio: 16 / 9; } .lead.drawn [pathLength] { animation: none !important; stroke-dasharray: none; }   /* already drawn: in a window there is nothing to scroll it in */
+.lead { overflow: hidden; border-radius: 4px; background: #000; } .lead > * { width: 100%; height: auto; }
+@media (min-width: 901px) { .lead { position: sticky; top: 8px; } }
+.details h3 { font: 900 clamp(28px, 3.4vw, 48px)/1.05 var(--display); margin: 0 0 14px; text-wrap: balance; }
+.details .muted { font-size: 17px; margin: 0; }
+.details ul { padding: 0; list-style: none; margin: 26px 0; }
+.details li { padding: 13px 0; border-top: 1px solid var(--line); color: #ddd6e2; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 22px 0 0; }
+.gallery img { border-radius: 4px; }
+@media (max-width: 900px) { .details, .details.tall { grid-template-columns: minmax(0, 1fr); } .details.tall .lead { max-width: 320px; } }
+::view-transition-group(deed) { animation-duration: .55s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+::view-transition-old(deed), ::view-transition-new(deed) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
+
+/* the tree owns the left margin on wide screens: content steps aside for it */
+@media (min-width: 1180px) { main, .foot { padding-left: max(18px, calc(170px - (100vw - var(--max)) / 2)); } }
+/* phones: the world-tree lies along the bottom of the screen */
+@media (max-width: 760px) {
+  .tree { display: block; left: 10px; right: 10px; top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; transform: none; border: 1px solid #f4dba040; border-radius: 10px; background: #0a0910; box-shadow: 0 8px 30px #000a; }
+  .tree svg { display: none; } .tree .trunk { left: 14px; right: 14px; top: 0; bottom: auto; width: auto; height: 2px; } .tree .sap { transform-origin: 0 50%; transform: scaleX(var(--sap, 0)); }
+  .tree ol { grid-template-columns: repeat(5, 1fr); gap: 0; padding: 3px; }
+  .tree a, .tree a.on { width: 100%; height: 54px; margin: 0; align-content: center; gap: 4px; border: 0; border-radius: 8px; background: none; transform: none; color: var(--mist); } .tree a.on { color: var(--gold-hi); background: #f4dba01c; }
+  .tree a span { position: static; padding: 0; background: none; opacity: 1; transform: none; font-size: 0; } .tree a span small { font-size: 12px; letter-spacing: 0; color: inherit; }
+  .filters { gap: 6px; } .chip { padding-inline: clamp(9px, 3.1vw, 14px); font-size: 13.5px; white-space: nowrap; }
+  .foot { padding-bottom: 92px; } .hero { padding-bottom: 96px; } .omens { margin-top: 18px; gap: 5px 20px; }
+  .nav::before { inset: 0 0 -22px; background: linear-gradient(#07060c 74%, #07060c00); } .proof { bottom: 86px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+.esc { display: none; font-size: 13px; color: var(--mist); margin-right: 6px; }
+@media (hover: hover) and (pointer: fine) { .modal:has(.frame) .esc { display: inline; } }
+/* a phone on its side: the bar steps into the margin, so a build gets the whole height */
+@media (max-height: 480px) and (orientation: landscape) {
+  .modal:has(.frame) .modal-bar { position: absolute; z-index: 2; top: 0; right: 0; flex-direction: column-reverse; padding: 8px; border: 0; }
+  .modal:has(.frame) :is(#modal-title, .spacer, .esc) { display: none; }
+}
+.links a { display: inline-block; padding: 9px 0; line-height: 26px; }
+@media (max-height: 480px) { .hero { padding-top: 64px; } .hero-copy { padding-top: 6px; } .birds { margin-top: 0; top: 0; } .nav::before { opacity: 1; } }
+/* a phone on its side: every deed's picture fits the height, and the ravens stand clear of the name */
+@media (max-height: 480px) and (orientation: landscape) {
+  .filters { margin-bottom: 26px; }
+  .portal, .portal.flip { grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; } .portal .media { width: min(100%, (100svh - 84px) * 16 / 9); margin-inline: auto; order: 0 !important; }
+  .hero-copy { justify-items: start; text-align: left; width: 100%; max-width: 480px; justify-self: start; } .cta, .omens, .role { justify-content: flex-start; } .omens { max-width: 480px; margin-top: 14px; }
+  .title { font-size: 46px; } .tagline { font-size: 21px; } .birds { width: 58vw; justify-self: end; margin-right: -4vw; } .runes { justify-self: end; }
+}

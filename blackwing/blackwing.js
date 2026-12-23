@@ -2,8 +2,9 @@
    Dawn: the All-Father's eye opens and Huginn and Muninn (real 3D ravens, raven3d.js) leave Hliðskjálf as you scroll.
    Midgard: the deeds, carved as runestones. Mímir's Well: Odin's sacrificed eye watching from the water.
    Nidavellir: the forge. Dusk: the ravens fly home and land on Odin's shoulders.
-   Performance: the sky is painted once and only moved; the one small particle canvas, the well and the 3D ravens
-   draw only while they are on screen, at most 30 times a second. */
+   The world behind it is one fjord at five times of day (world/*.webp, rendered offline by tools/fjord.html).
+   Performance: the world is only crossfaded and moved; one gameplay loop plays at a time; the small particle canvas,
+   the well and the 3D ravens draw only while they are on screen, at most 30 times a second. */
 (() => {
 const PROJECTS = window.PROJECTS || [];
 const $ = (s, el = document) => el.querySelector(s);
@@ -32,7 +33,7 @@ const toRunes = s => s.toLowerCase().replace(/th/g, "ᚦ").replace(/ng/g, "ᛜ")
 // Text arrives carved in runes and resolves, letter by letter, into English.
 function runify(node) {
   const text = node.textContent; node.dataset.text = text; node.setAttribute("aria-label", text);
-  node.innerHTML = [...text].map(c => { const r = RUNE[c.toLowerCase()]; return r ? `<span class="rn" aria-hidden="true">${r}</span>` : `<span aria-hidden="true">${c}</span>`; }).join("");
+  node.innerHTML = [...text].map(c => { const r = RUNE[c.toLowerCase()]; return r ? `<span class="rn" data-r="${r}" aria-hidden="true">${c}</span>` : `<span aria-hidden="true">${c}</span>`; }).join("");
 }
 function decode(node, dur = 900) {
   const text = node.dataset.text; if (!text) return;
@@ -41,8 +42,8 @@ function decode(node, dur = 900) {
     const t = performance.now() - t0; let left = 0;
     spans.forEach((s, i) => {
       if (!s.classList.contains("rn")) return;
-      if (t > (i / n) * dur * .75 + 120) { s.textContent = text[i]; s.classList.remove("rn"); }
-      else { left++; if (Math.random() < .35) s.textContent = RUNES[(Math.random() * RUNES.length) | 0]; }
+      if (t > (i / n) * dur * .75 + 120) s.classList.remove("rn");
+      else { left++; if (Math.random() < .35) s.dataset.r = RUNES[(Math.random() * RUNES.length) | 0]; }
     });
     if (!left) { clearInterval(id); node.textContent = text; node.removeAttribute("aria-label"); }
   }, 45);
@@ -61,38 +62,37 @@ function makeFlyer(fixed = true, cls = "") {
 const killFlyer = f => { if (G) G.killTweensOf(f); f.remove(); };
 
 /* =====================================================================================
-   2. SKY: nebula, milky band and stars are painted ONCE into an image; scrolling only moves it.
+   2. THE WORLD: one fjord at five times of day. Scrolling crossfades the hour and drifts the view; where there is
+      something to read the world dims, and between the realms it opens up again.
    ===================================================================================== */
-const sky = $("#sky");
-let skyW = 0;
-function paintSky() {
-  const W = innerWidth, H = Math.round(innerHeight * 1.6);
-  if (Math.abs(W - skyW) < 160 && skyW) return; skyW = W;
-  const c = document.createElement("canvas"); c.width = W; c.height = H; const n = c.getContext("2d");
-  n.fillStyle = "#050507"; n.fillRect(0, 0, W, H);
-  const blob = (x, y, r, col) => { const g = n.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(5,5,7,0)"); n.fillStyle = g; n.fillRect(0, 0, W, H); };
-  blob(W * .74, H * .12, W * .5, "rgba(92,63,143,.40)"); blob(W * .58, H * .2, W * .25, "rgba(150,110,200,.14)");
-  blob(W * .12, H * .42, W * .45, "rgba(31,90,98,.22)"); blob(W * .45, H * .72, W * .55, "rgba(36,48,107,.26)"); blob(W * .9, H * .9, W * .35, "rgba(92,63,143,.18)");
-  for (let i = 0; i < 1400; i++) { const t = Math.random(), off = (Math.random() + Math.random() - 1) * H * .09;
-    n.fillStyle = `rgba(215,215,255,${rnd(.04, .2).toFixed(2)})`; n.fillRect(t * W, H * .05 + t * H * .55 + off, rnd(.5, 1.4), rnd(.5, 1.4)); }
-  for (let i = 0; i < Math.min(700, W * H / 2200); i++) { const r = Math.random() ** 3 * 1.5 + .3;
-    n.fillStyle = Math.random() < .05 ? `rgba(240,213,149,${rnd(.4, .9)})` : `rgba(226,230,255,${rnd(.2, .85)})`; n.beginPath(); n.arc(Math.random() * W, Math.random() * H, r, 0, 6.283); n.fill(); }
-  c.toBlob(b => { if (!b) return; const u = URL.createObjectURL(b), old = sky.dataset.url; sky.style.backgroundImage = `url(${u})`; sky.dataset.url = u; if (old) setTimeout(() => URL.revokeObjectURL(old), 1000); }, "image/jpeg", .9);
+const world = $("#world"), drift = $(".drift", world), dimEl = $(".dim", world), mistEl = $(".mist", world), realms = $$(".realm", world);
+const REALM_AT = [$(".hero"), $("#thought"), $("#memory"), $("#hoard"), $("#send")], DIM = [.62, .7, .62, .6, .5];
+const smooth = t => t * t * (3 - 2 * t);
+let mx = 0, my = 0, worldRaf = 0;
+function paintWorld() {
+  worldRaf = 0;
+  const vh = innerHeight, tops = REALM_AT.map(s => s.getBoundingClientRect().top), on = tops.map((t, i) => i ? smooth(clamp01((vh * .9 - t) / (vh * .8))) : 1);
+  let dim = 0;
+  realms.forEach((r, i) => {
+    r.style.opacity = on[i].toFixed(3); r.style.visibility = on[i] > 0 && !(on[i + 1] >= 1) ? "visible" : "hidden";   // never more than two layers to composite
+    dim += (DIM[i] * smooth(clamp01((-tops[i] - vh * .22) / (vh * .5))) - dim) * on[i];
+  });
+  dimEl.style.opacity = dim.toFixed(3); mistEl.style.opacity = (.2 * clamp01(1 - dim * 2)).toFixed(3); mistEl.style.visibility = dim < .5 ? "visible" : "hidden";   // no haze behind text: it is the widest layer on the page
+  const p = clamp01(scrollY / (document.documentElement.scrollHeight - vh));
+  drift.style.transform = reduce ? "" : `translate3d(${(-mx * 10).toFixed(1)}px,${(-p * vh * .07 - my * 6).toFixed(1)}px,0)`;
 }
-paintSky();
-if (!reduce) {
-  for (let i = 0; i < (small ? 14 : 30); i++) { const s = document.createElement("i"); s.className = "tw" + (Math.random() < .12 ? " g" : "");
-    s.style.cssText = `left:${rnd(0, 100)}%;top:${rnd(0, 60)}%;animation-delay:${-rnd(0, 4)}s;animation-duration:${rnd(2.5, 5)}s`; sky.appendChild(s); }
-  if (G) { const shoot = document.createElement("i"); shoot.className = "shoot"; sky.appendChild(shoot);
-    const fire = () => { if (!document.hidden && !paused) G.fromTo(shoot, { x: rnd(innerWidth * .4, innerWidth), y: rnd(20, innerHeight * .35), rotation: 155, opacity: 0, scaleX: .3 },
-      { keyframes: [{ opacity: .9, scaleX: 1, duration: .25 }, { x: "-=420", y: "+=190", opacity: 0, duration: .75, ease: "power1.in" }] });
-      G.delayedCall(rnd(7, 15), fire); };
-    G.delayedCall(4, fire); }
-}
-let skyY = -1;
-const moveSky = () => { const y = Math.round(-scrollY * .05); if (y !== skyY) { skyY = y; sky.style.transform = `translate3d(0,${Math.max(y, -innerHeight * .55)}px,0)`; } };
-addEventListener("scroll", () => requestAnimationFrame(moveSky), { passive: true }); moveSky();
-let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { paintSky(); sizeFeathers(); }, 200); });
+const askWorld = () => { worldRaf ||= requestAnimationFrame(paintWorld); };
+addEventListener("scroll", askWorld, { passive: true }); addEventListener("resize", askWorld); paintWorld();
+if (fine && motion) { const o = { x: 0, y: 0 }, set = () => { mx = o.x; my = o.y; askWorld(); };
+  addEventListener("pointermove", e => G.to(o, { x: e.clientX / innerWidth * 2 - 1, y: e.clientY / innerHeight * 2 - 1, duration: 1.6, ease: "power2.out", overwrite: true, onUpdate: set }), { passive: true }); }
+// dawn is preloaded; the later hours load once the page has settled
+addEventListener("load", () => (window.requestIdleCallback || setTimeout)(() => world.classList.add("all-hours"), { timeout: 1500 }));
+if (!reduce && G) { const shoot = document.createElement("i"); shoot.className = "shoot"; drift.appendChild(shoot);
+  const fire = () => { if (!document.hidden && !paused) G.fromTo(shoot, { x: rnd(innerWidth * .4, innerWidth), y: rnd(20, innerHeight * .25), rotation: 155, opacity: 0, scaleX: .3 },
+    { keyframes: [{ opacity: .8, scaleX: 1, duration: .25 }, { x: "-=420", y: "+=190", opacity: 0, duration: .75, ease: "power1.in" }] });
+    G.delayedCall(rnd(9, 18), fire); };
+  G.delayedCall(5, fire); }
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(sizeFeathers, 200); });
 
 /* =====================================================================================
    3. FEATHERS: a few drifting down, plus bursts. One canvas at device-pixel ratio 1, 30 fps, paused when hidden.
@@ -101,8 +101,7 @@ const fc = $("#feathers"), fx = fc.getContext("2d");
 let W = 0, H = 0;
 function sizeFeathers() { W = fc.width = innerWidth; H = fc.height = innerHeight; }
 sizeFeathers();
-const featherD = (L, w) => `M0 0C${w} ${-L * .2} ${w * .78} ${-L * .7} 0 ${-L}C${-w * .55} ${-L * .8} ${-w * .92} ${-L * .24} 0 0Z`;
-const quill = new Path2D(featherD(1, .17));
+const vane = new Path2D("M0 .16L0 0C.1-.04.17-.2.17-.36L.12-.35L.165-.47C.15-.7.09-.88 0-1C-.07-.9-.115-.72-.12-.55L-.075-.53L-.125-.42C-.13-.24-.08-.06 0 0Z"), shaft = new Path2D("M0 .16Q.02-.4 0-.94");
 const flock = [];
 const addDrifter = y => flock.push({ x: rnd(0, W), y, z: rnd(.35, 1), rot: rnd(0, 6.3), vr: rnd(-.6, .6), sway: rnd(0, 6.3), sp: rnd(.4, 1), sheen: Math.random() < .5 ? "130,145,230" : "90,170,165" });
 function burst(x, y, n = 10, power = 1) {
@@ -112,7 +111,7 @@ function burst(x, y, n = 10, power = 1) {
 }
 let scrollV = 0, lastY = scrollY;
 addEventListener("scroll", () => { scrollV += scrollY - lastY; lastY = scrollY; }, { passive: true });
-for (let i = 0; i < (small ? 5 : 10); i++) addDrifter(rnd(0, H));
+for (let i = 0; i < (small ? 4 : 8); i++) addDrifter(rnd(0, H));
 let last = 0;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -127,8 +126,8 @@ function loop(now) {
     f.rot += f.vr * dt * .6 + Math.sin(f.sway) * .004;
     const L = 22 + f.z * 24;
     fx.setTransform(Math.cos(f.rot) * L, Math.sin(f.rot) * L, -Math.sin(f.rot) * L, Math.cos(f.rot) * L, f.x, f.y);
-    fx.globalAlpha = f.vx !== undefined ? clamp01(1 - f.age / f.life) : .3 + f.z * .4;
-    fx.fillStyle = "#0b0a12"; fx.fill(quill); fx.lineWidth = 1.1 / L; fx.strokeStyle = `rgba(${f.sheen},.75)`; fx.stroke(quill);
+    fx.globalAlpha = f.vx !== undefined ? clamp01(1 - f.age / f.life) : .45 + f.z * .4;
+    fx.fillStyle = "#08070d"; fx.fill(vane); fx.lineWidth = .8 / L; fx.strokeStyle = `rgba(${f.sheen},.28)`; fx.stroke(vane); fx.strokeStyle = `rgba(${f.sheen},.6)`; fx.stroke(shaft);
   }
   fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalAlpha = 1;
 }
@@ -141,8 +140,9 @@ let seen = false;   // the eye opens on every visit (once-per-tab made refreshes
 const WORK_ID = new URLSearchParams(location.search).get("work");   // CV project link: skip the long intro, go to that deed
 if (WORK_ID) seen = true;
 const html = document.documentElement;
+let heroDone = false;
 function heroIn() {
-  html.classList.remove("intro-on");
+  if (heroDone) return; heroDone = true;
   window.__bwHero = true; dispatchEvent(new Event("bw:hero"));
   const title = $(".title .word");
   if (!motion) { decode(title, 600); return; }
@@ -150,7 +150,7 @@ function heroIn() {
     .fromTo(".birds", { y: 46 }, { y: 0, duration: 2.6, ease: "power3.out" }, 0)
     .fromTo(".runes", { opacity: 0, scale: .85, rotation: -20 }, { opacity: .55, scale: 1, rotation: 0, duration: 2.4, ease: "power3.out" }, 0)
     .fromTo(title, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 1, ease: "power3.out", onStart: () => decode(title, 1500) }, .3)
-    .fromTo([".eyebrow", ".tagline", ".cta", ".omens"], { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: .9, stagger: .1, ease: "power3.out" }, 1);
+    .fromTo([".role", ".tagline", ".cta", ".omens"], { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: .9, stagger: .1, ease: "power3.out" }, 1);
 }
 function startIdle() {
   G.to(".runes", { rotation: 360, duration: 160, ease: "none", repeat: -1 });
@@ -159,8 +159,8 @@ function startIdle() {
     // Huginn and Muninn take off as you leave the high seat, and are back when you return.
     let gone = false;
     ST.create({ trigger: ".hero", start: "top top", end: "bottom top", onUpdate(s) {
-      if (!gone && s.progress > .26 && three().ok) { gone = true; takeoff(); }
-      else if (gone && s.progress < .05) { gone = false; G.to(".birds", { opacity: 1, duration: .8 }); three().setHeroAway?.(false); }
+      if (!gone && s.progress > .08 && three().ok) { gone = true; takeoff(); }
+      else if (gone && s.progress < .03) { gone = false; G.to(".birds", { opacity: 1, duration: .8 }); three().setHeroAway?.(false); }
     } });
   }
   G.delayedCall(4, sendFlyer);
@@ -169,6 +169,7 @@ function takeoff() {
   const heads = three().heroHeads?.() || [], s = $(".birds").clientHeight * .42 / SPAN;
   G.to(".birds", { opacity: 0, duration: .35, onComplete: () => three().setHeroAway?.(true) });
   heads.forEach(([x, y], i) => {
+    if (y < 40) return;   // a jump down the page already took him out of view: only his wing tips would show
     const f = makeFlyer(), dirn = i === 0 ? 1 : -1;   // Huginn to the right, Muninn to the left
     burst(x, y, 8, 1);
     G.timeline({ onComplete: () => killFlyer(f) })
@@ -192,23 +193,31 @@ if (!WORK_ID) {
   history.scrollRestoration = "manual";
   ST && ST.clearScrollMemory && ST.clearScrollMemory("manual");   // ScrollTrigger restores the old scroll on reload by itself
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-  const top = () => scrollTo(0, 0);
+  let moved = false; for (const t of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(t, () => { moved ||= !html.classList.contains("intro-on"); }, { passive: true });
+  const top = () => { if (!moved) scrollTo(0, 0); };   // a page that finishes loading late must not pull back someone already reading
   top(); addEventListener("load", () => { top(); requestAnimationFrame(top); }, { once: true });
   ST && ST.addEventListener && ST.addEventListener("refreshInit", function once() { ST.removeEventListener("refreshInit", once); top(); });
 }
-if (!motion || seen) { $("#intro").remove(); requestAnimationFrame(heroIn); }
+if (!motion || seen) { $("#intro").remove(); html.classList.remove("intro-on"); requestAnimationFrame(heroIn); }
 else {
   // The eye always plays out: clicks and keys no longer skip it
   const skip = () => { if (introTl.progress() < 1) introTl.progress(1); };
-  const introTl = G.timeline({ onComplete: () => { $("#intro")?.remove(); heroIn(); } });
+  const behind = $$(".skip, .nav, .tree, main, .foot"); behind.forEach(n => n.inert = true);   // Tab and Enter must not act on the page behind the eye
+  const introTl = G.timeline({ paused: true, onComplete: () => { $("#intro")?.remove(); html.classList.remove("intro-on"); behind.forEach(n => n.inert = false); heroIn(); } });
   introTl.set(".eye .pupil", { scale: 1.7, transformOrigin: "50% 50%" })
     .to(".lid-top", { scaleY: 0, transformOrigin: "50% 0%", duration: 1, ease: "power3.inOut" }, .25)
     .to(".lid-bot", { scaleY: 0, transformOrigin: "50% 100%", duration: 1, ease: "power3.inOut" }, .25)
     .to(".eye .pupil", { scale: 1, duration: .8, ease: "elastic.out(1, .4)" }, 1.05)
     .to(".intro-line span", { opacity: 1, duration: .5, stagger: .35 }, .6)
-    .to("#intro .eye", { scale: 7, opacity: 0, duration: .9, ease: "power3.in" }, 2.3)
-    .to("#intro", { opacity: 0, duration: .5 }, 2.75);
-  setTimeout(skip, 6000);   // safety net: if animation frames stall (throttled tab, slow device) the eye never blocks the page
+    .to(".intro-line", { opacity: 0, duration: .35 }, 2.25)
+    .to("#intro .eye", { scale: 9, duration: 1.15, ease: "power3.in", transformOrigin: "50% 50%" }, 2.3)
+    .to("#intro .eye", { opacity: 0, duration: .35, ease: "none" }, 3.05)
+    .call(heroIn, null, 2.75)                                                                          // dawn is already breaking on the other side
+    .fromTo("#intro", { "--hole": "0vmax" }, { "--hole": "120vmax", duration: 1.15, ease: "power2.in" }, 2.6);   // and you go in through the pupil
+  // the eye stays shut until the ravens are ready behind it (at most 3 s), so nothing stalls once it opens
+  let awake = false;
+  const wake = () => { if (awake) return; awake = true; $("#intro").classList.remove("asleep"); introTl.play(); setTimeout(skip, 6000); };   // safety net: if animation frames stall (throttled tab, slow device) the eye never blocks the page
+  if (three().ready) wake(); else { addEventListener("bw:ravens", wake, { once: true }); setTimeout(wake, 3000); }
 }
 
 /* =====================================================================================
@@ -226,29 +235,57 @@ if (tree) {
 /* =====================================================================================
    6. MIDGARD: the deeds as runestones
    ===================================================================================== */
+// Two deeds have no footage I can show, so they are drawn: the trainer's meter on its 30-point tester, and a part going from drawing to solid.
+const svgPath = (pts, close = true) => "M" + pts.map(p => p.map(n => n.toFixed(1)).join(" ")).join("L") + (close ? "Z" : "");
+const ART = {
+  auto: (() => {
+    const pt = (c, r) => [352 + c * 46, 74 + r * 53], dots = Array.from({ length: 30 }, (_, i) => pt(i % 6, (i / 6) | 0)), on = [dots[8], dots[22]];
+    const ticks = Array.from({ length: 13 }, (_, i) => { const a = (150 + i * 20) * Math.PI / 180; return svgPath([[150 + Math.cos(a) * 45, 222 + Math.sin(a) * 45], [150 + Math.cos(a) * 52, 222 + Math.sin(a) * 52]], false); }).join("");
+    const part = (a, b, kind) => { const [x0, y] = a, x1 = b[0], m = (x0 + x1) / 2; return kind === "r" ? `M${x0 + 9} ${y}h6l3-7 5 14 5-14 5 14 3-7H${x1 - 9}` : kind === "c" ? `M${x0 + 9} ${y}H${m - 4}M${m - 4} ${y - 9}v18M${m + 4} ${y - 9}v18M${m + 4} ${y}H${x1 - 9}` : `M${x0 + 9} ${y}H${x1 - 9}M${x0 + 13} ${y - 6}H${x1 - 13}V${y + 6}H${x0 + 13}Z`; };
+    return `<svg class="art" viewBox="0 0 640 360" aria-hidden="true"><rect class="f" x="78" y="42" width="144" height="276" rx="16"/><rect class="s" x="78" y="42" width="144" height="276" rx="16" pathLength="1"/><rect class="s" x="96" y="62" width="108" height="62" rx="5" pathLength="1"/><text x="194" y="106">470 Ω</text>
+      <circle class="s" cx="150" cy="222" r="37" pathLength="1"/><path class="s" d="${ticks}"/><path class="s hot" d="M150 222L171 196" pathLength="1"/><circle class="d" cx="128" cy="296" r="5"/><circle class="d" cx="172" cy="296" r="5"/>
+      <rect class="f" x="322" y="42" width="290" height="276" rx="10"/><rect class="s" x="322" y="42" width="290" height="276" rx="10" pathLength="1"/><path class="s" d="${part(dots[1], dots[2], "r")}${part(dots[9], dots[10], "c")}${part(dots[18], dots[19], "f")}${part(dots[14], dots[15], "r")}${part(dots[26], dots[27], "c")}${part(dots[4], dots[5], "f")}"/>
+      ${dots.map(([x, y]) => `<circle class="d" cx="${x}" cy="${y}" r="4.5"/>`).join("")}<path class="s hot" pathLength="1" d="M128 296C128 372 300 352 ${on[1][0] - 60} ${on[1][1] + 34}L${on[1][0]} ${on[1][1]}"/><path class="s hot" pathLength="1" d="M172 296C200 330 262 210 ${on[0][0] - 62} ${on[0][1] + 30}L${on[0][0]} ${on[0][1]}"/>
+      ${on.map(([x, y]) => `<circle class="live" cx="${x}" cy="${y}" r="9"/>`).join("")}</svg>`;
+  })(),
+  research: (() => {
+    const L = [[0, 0], [100, 0], [100, 22], [22, 22], [22, 80], [0, 80]], D = 62, iso = (x, y, z) => [462 + (x - z) * 1.32, 206 + (x + z) * .76 - y * 1.55 - 20];
+    const face = (pts, k) => `<path class="solid s${k}" d="${svgPath(pts.map(p => iso(...p)))}" pathLength="1"/>`, ring = Array.from({ length: 28 }, (_, i) => iso(62 + Math.cos(i / 28 * 6.283) * 15, 22, D / 2 + Math.sin(i / 28 * 6.283) * 15));
+    const front = L.map(([x, y]) => [60 + x * 1.25, 152 - y * 1.25]);
+    return `<svg class="art" viewBox="0 0 640 360" aria-hidden="true"><path class="s thin" d="M60 162V214M185 162V214M88 162V214M195 152H226M195 124H226M195 52H226"/>
+      <path class="s" pathLength="1" d="${svgPath(front)}"/><path class="s" pathLength="1" d="M60 220H185V298H60Z"/><path class="s" d="M87.5 220V298"/><circle class="s" cx="138" cy="259" r="18" pathLength="1"/><path class="s thin" d="M138 233V285M112 259H164"/><path class="s" pathLength="1" d="M232 52H310V152H232Z"/><path class="s" d="M232 124H310"/><path class="s thin" d="M252 124V152M290 124V152"/>
+      <path class="s thin" d="M60 34H185M60 28V40M185 28V40M40 52V152M34 52H46M34 152H46"/><path class="s hot" pathLength="1" d="M322 180H366M357 171L368 180L357 189"/>
+      ${face([[22, 22, 0], [22, 80, 0], [22, 80, D], [22, 22, D]], 2)}${face([[22, 22, 0], [100, 22, 0], [100, 22, D], [22, 22, D]], 1)}<path class="solid s0" d="${svgPath(ring)}" pathLength="1"/>${face([[0, 80, 0], [22, 80, 0], [22, 80, D], [0, 80, D]], 1)}${face([[100, 0, 0], [100, 22, 0], [100, 22, D], [100, 0, D]], 2)}${face(L.map(([x, y]) => [x, y, D]), 3)}</svg>`;
+  })(),
+};
 function mediaHTML(p) {
-  if (!p.img) return `<div class="poster" style="background-image:url(media/poster-${p.id}.jpg)"><b>${esc(p.title)}</b><small>${esc(p.kicker)}</small></div>`;
-  const base = p.portrait
-    ? `<img class="blur" src="${p.img.replace(/\.jpg$/, "-blur.jpg")}" alt="" decoding="async"><img class="fg" src="${p.img}" alt="${esc(p.title)}" loading="lazy" decoding="async">`
-    : `<img src="${p.img}" srcset="${p.img.replace(/\.jpg$/, "-640.jpg")} 640w, ${p.img} 1280w" sizes="(max-width: 680px) 100vw, 620px" alt="${esc(p.title)}" loading="lazy" decoding="async">`;
-  return base + (p.video ? `<video class="preview" muted loop playsinline preload="none" data-src="${p.video}"></video>` : "");
+  if (!p.img) return ART[p.id];
+  const base = p.still ? `<img src="${p.still}" alt="${esc(p.title)}, running" loading="lazy" decoding="async">`
+    : p.portrait ? `<img src="${p.img}" alt="${esc(p.title)}" loading="lazy" decoding="async">`
+    : `<img src="${p.img}" srcset="${p.img.replace(/\.jpg$/, "-640.jpg")} 640w, ${p.img} 1120w" sizes="(max-width: 680px) 100vw, 620px" alt="${esc(p.title)}" loading="lazy" decoding="async">`;
+  return base + (p.loop ? `<video class="preview" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" data-src="${p.loop}"></video>` : "");
 }
+// The playable worlds are full-width portals with their own gameplay running inside; the other deeds are runestones below them.
+const paperBtn = p => `<a class="btn gold" href="${p.paper}" target="_blank" rel="noopener">Read the paper ↗</a>`;
 function cardHTML(p) {
-  const badge = p.play ? `<span class="badge live">ᚱ Playable</span>` : p.video ? `<span class="badge">▶ Video</span>` : "";
   const acts = [];
   if (p.play) acts.push(`<button class="btn gold" data-play="${p.id}">Play in browser</button>`);
   if (p.video) acts.push(`<button class="btn gold" data-watch="${p.id}">Watch</button>`);
   acts.push(`<button class="btn" data-details="${p.id}">Details</button>`);
-  if (p.link) acts.push(`<a class="btn" href="${p.link}" target="_blank" rel="noopener">GitHub ↗</a>`);
-  return `<article class="card${p.wide ? " wide" : ""}" data-id="${p.id}" data-cats="${p.cats.join(" ")}" style="--tint:${p.tint}">
-    <div class="media${p.portrait ? " portrait" : ""}" data-open="${p.id}" role="button" tabindex="0" aria-label="${esc((p.play ? "Play " : p.video ? "Watch " : "Details: ") + p.title)}">${badge}${mediaHTML(p)}</div>
-    <div class="body"><span class="runeband" aria-hidden="true">${toRunes(p.title)}</span><span class="kicker">${esc(p.kicker)}</span><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
-    <div class="tools">${p.tools.map(t => `<span>${esc(t)}</span>`).join("")}</div>
-    <div class="actions">${acts.join("")}</div></div></article>`;
+  if (p.paper) acts.unshift(paperBtn(p));
+  return `<article class="card${p.play || p.portal ? " portal" : p.portrait ? " tall" : ""}" data-id="${p.id}" data-cats="${p.cats.join(" ")}" style="--tint:${p.tint}">
+    <div class="media${p.play && p.portrait ? " trio" : ""}" style="--ratio:${p.play ? "16 / 9" : p.ratio || "16 / 9"}" data-open="${p.id}" role="button" tabindex="0" aria-label="${esc((p.play ? "Play " : p.video ? "Watch " : "Details: ") + p.title)}">${mediaHTML(p)}</div>
+    <div class="body"><h3>${esc(p.title)}</h3><span class="kicker">${esc(p.kicker)}</span><p>${esc(p.blurb)}</p>
+    <p class="tools">${p.tools.map(esc).join("&nbsp;· ")}</p>
+    <div class="actions">${acts.join("")}${p.play ? `<small class="size">${p.size}</small>` : ""}</div><span class="runeband" aria-hidden="true">${toRunes(p.title)}</span></div></article>`;
 }
 $("#grid").innerHTML = PROJECTS.map(cardHTML).join("");
 const byId = id => PROJECTS.find(p => p.id === id);
 const cards = $$(".card");
+// two stones to a row; an odd one out stands in the middle, so no filter leaves a gap
+const layoutStones = () => { for (const sel of [".tall:not(.hide)", ".card:not(.portal, .tall, .hide)"]) { const v = cards.filter(c => c.matches(sel)); v.forEach((c, i) => c.classList.toggle("solo", v.length % 2 === 1 && i === v.length - 1)); }
+  cards.filter(c => c.matches(".portal:not(.hide)")).forEach((c, i) => c.classList.toggle("flip", i % 2 === 1)); };
+layoutStones();
 
 // A click always wins: it interrupts the running fade instead of being dropped (a lock here ignored clicks for ~1.3 s).
 let filterFx = [];
@@ -256,7 +293,12 @@ $$(".chip").forEach(ch => ch.addEventListener("click", () => {
   if (ch.classList.contains("on")) return;
   $$(".chip").forEach(c => { c.classList.toggle("on", c === ch); c.setAttribute("aria-pressed", c === ch); });
   const f = ch.dataset.f, keep = c => f === "all" || c.dataset.cats.split(" ").includes(f);
-  const apply = () => cards.forEach(c => c.classList.toggle("hide", !keep(c)));
+  const apply = () => { const g = $("#grid"), was = g.dataset.f; g.dataset.f = f;
+    if (f === "xr" || was === "xr") { playing?.v.pause(); playing = null; g.append(...cards); if (f === "xr") g.prepend(cards.find(c => c.dataset.id === "vr")); }   // VR leads its own filter
+    cards.forEach(c => c.classList.toggle("hide", !keep(c))); layoutStones(); };
+  // the deeds start below the fold: bring the labels up under the nav, so what they changed is in view
+  const up = ch.parentElement.getBoundingClientRect().top - 84;
+  if (up > 40) scrollBy({ top: up, behavior: motion ? "smooth" : "auto" });
   if (!motion) { apply(); ST && ST.refresh(); return; }
   filterFx.forEach(t => t.kill()); G.killTweensOf(cards);   // also stops a pending scroll-reveal from fighting the filter's fade
   filterFx = [G.to(cards.filter(c => !c.classList.contains("hide")), { opacity: 0, y: 16, duration: .16, stagger: .01, ease: "power2.in", onComplete() {
@@ -265,46 +307,77 @@ $$(".chip").forEach(ch => ch.addEventListener("click", () => {
     const r = ch.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 5, .6);
   } })];
 }));
-if (fine) cards.forEach(card => {
-  const v = card.querySelector("video.preview"); if (!v) return;
-  card.addEventListener("pointerenter", () => { if (!v.src) v.src = v.dataset.src; v.currentTime = 0; v.play().then(() => card.classList.add("playing")).catch(() => {}); });
-  card.addEventListener("pointerleave", () => { v.pause(); card.classList.remove("playing"); });
-});
+// Gameplay loops: only the deed nearest the middle of the screen plays (or the one under the mouse); everything else is paused.
+window.blackwing.still = async () => { const end = performance.now() + 1500; do await new Promise(r => setTimeout(r, 40)); while (scrolling && performance.now() < end); };   // the well and the forge prepare between scrolls
+const lean = navigator.connection?.saveData, reel = cards.map(c => ({ card: c, v: $("video.preview", c), seen: false })).filter(r => r.v);
+let playing = null, hovered = null;
+function pickReel() {
+  if (reduce || lean || (scrolling && !paused)) return;
+  let best = null, bd = innerHeight * .55;
+  if (!paused && !document.hidden) for (const r of reel) { if (!r.seen || r.card.classList.contains("hide")) continue; if (r === hovered) { best = r; break; }
+    if (fine && !r.card.classList.contains("portal")) continue;
+    const b = r.card.getBoundingClientRect(), d = Math.abs(b.top + b.height / 2 - innerHeight / 2); if (d < bd) { bd = d; best = r; } }
+  if (best === playing) return;
+  playing?.v.pause(); playing = best; if (!best) return;
+  if (!best.v.src) best.v.src = best.v.dataset.src;
+  best.v.play().then(() => best.card.classList.add("playing")).catch(() => {});
+}
+const reelIO = new IntersectionObserver(es => { es.forEach(e => { const r = reel.find(r => r.card === e.target); r.seen = e.isIntersecting; }); pickReel(); });
+reel.forEach(r => { reelIO.observe(r.card); if (fine) { r.card.addEventListener("pointerenter", () => { hovered = r; pickReel(); }); r.card.addEventListener("pointerleave", () => { hovered = null; pickReel(); }); } });
+// a clip starts only once scrolling rests: opening a video decoder in the middle of a scroll drops frames on weak graphics
+let reelT = 0, scrolling = false; addEventListener("scroll", () => { scrolling = true; clearTimeout(reelT); reelT = setTimeout(() => { scrolling = false; pickReel(); }, 140); }, { passive: true });
+ document.addEventListener("visibilitychange", pickReel);
 
 /* ---------- modal ---------- */
 const modal = $("#modal"), mBody = $("#modal-body"), mTitle = $("#modal-title");
-let lastFocus = null;
-function openModal(title, inner) {
-  lastFocus = document.activeElement; mTitle.textContent = title; mBody.innerHTML = inner; modal.hidden = false;
-  document.body.style.overflow = "hidden"; paused = true; $("#modal-fs").hidden = !mBody.querySelector("iframe");
-  document.documentElement.classList.add("in-modal");   // the gold cursor would freeze over the game (an iframe swallows pointer events): hide it until the modal closes
-  if (motion) G.fromTo(modal, { opacity: 0 }, { opacity: 1, duration: .3 });
-  $("#modal-close").focus();
+let lastFocus = null; const outside = $$(".skip, .nav, .tree, main, .foot");   // unreachable by Tab while a window is open
+function openModal(title, inner, from) {
+  const set = () => { mTitle.textContent = title; mBody.innerHTML = inner; modal.hidden = false;
+    mBody.scrollTop = 0; modal.setAttribute("aria-labelledby", $("#deed-name", mBody) ? "deed-name" : "modal-title"); paused = true; $("#modal-fs").hidden = !mBody.querySelector("iframe"); mBody.classList.toggle("playing", !!mBody.querySelector(".frame")); outside.forEach(n => n.inert = true);
+    document.documentElement.classList.add("in-modal");   // the gold cursor would freeze over the game (an iframe swallows pointer events): hide it until the modal closes
+    $("#modal-close").focus(); pickReel(); };
+  if (modal.hidden) lastFocus = document.activeElement;
+  if (motion && from && document.startViewTransition) {   // the deed's picture grows into the window
+    from.style.viewTransitionName = "deed";
+    const to = () => $(".frame, .details .lead, video", mBody), vt = document.startViewTransition(() => { from.style.viewTransitionName = ""; set(); const t = to(); if (t) t.style.viewTransitionName = "deed"; });
+    vt.finished.finally(() => { from.style.viewTransitionName = ""; const t = to(); if (t) t.style.viewTransitionName = ""; });
+    return;
+  }
+  set(); if (motion) G.fromTo(modal, { opacity: 0 }, { opacity: 1, duration: .3 });
 }
-function closeModal() { modal.hidden = true; mBody.innerHTML = ""; document.body.style.overflow = ""; paused = false; document.documentElement.classList.remove("in-modal"); lastFocus && lastFocus.focus(); }
+function closeModal() { modal.hidden = true; mBody.innerHTML = ""; outside.forEach(n => n.inert = false); paused = false; document.documentElement.classList.remove("in-modal"); lastFocus && lastFocus.focus({ preventScroll: true }); pickReel(); }
 $("#modal-close").onclick = closeModal;
-$("#modal-fs").onclick = () => { const f = mBody.querySelector("iframe"); f && f.requestFullscreen && f.requestFullscreen(); };
-addEventListener("keydown", e => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
-const play = p => openModal(`${p.title} · live WebGL · ${p.size}`, `<iframe src="${p.play}" allow="fullscreen; autoplay" allowfullscreen title="${esc(p.title)}"></iframe>`);
-const watch = p => openModal(p.title, `<video src="${p.video}" poster="${p.img}" controls autoplay playsinline></video>`);
+$("#modal-fs").onclick = () => { mBody.requestFullscreen?.(); };
+const onEsc = e => { if (e.key === "Escape" && !modal.hidden && !document.fullscreenElement) closeModal(); };
+addEventListener("keydown", onEsc);
+// a build swallows every key once you click into it: listen inside it too, or a keyboard could never leave
+mBody.addEventListener("load", e => { const w = e.target.contentWindow; w?.addEventListener("keydown", k => { if (!w.document.pointerLockElement) onEsc(k); }, true); }, true);
+const picture = p => modal.hidden ? $(`.card[data-id="${p.id}"]:not(.hide) .media`) : null;
+const shape = p => { const [w, h] = p.ratio.split(" / "); return `--w:${w};--h:${h}`; };
+const play = p => openModal(`${p.title} · live WebGL · ${p.size}`, `<div class="frame${p.portrait ? " upright" : ""}" style="${shape(p)}"><iframe src="${p.play}" allow="fullscreen; autoplay" allowfullscreen title="${esc(p.title)}"></iframe></div><p class="turn" aria-hidden="true">Turn your phone sideways</p>`, picture(p));
+const watch = p => openModal(p.title, `<div class="frame upright" style="${shape(p)}"><video src="${p.video}" poster="${p.img}" controls autoplay playsinline></video></div>`, picture(p));
 function details(p) {
-  const gal = p.gallery ? `<div class="gallery">${p.gallery.map(g => `<img src="${g}" alt="${esc(p.title)} screenshot" loading="lazy">`).join("")}</div>` : "";
-  const acts = [p.play && `<button class="btn gold" data-play="${p.id}">Play in browser</button>`, p.video && `<button class="btn gold" data-watch="${p.id}">Watch</button>`].filter(Boolean).join(" ");
-  openModal(p.kicker, `<div class="details" style="--tint:${p.tint}"><span class="runeband">${toRunes(p.title)}</span><span class="kicker">${esc(p.kicker)}</span><h3>${esc(p.title)}</h3>
-    <p class="muted">${esc(p.blurb)}</p>${gal}<ul>${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-    <div class="tools">${p.tools.map(t => `<span>${esc(t)}</span>`).join("")}</div>
-    ${p.play ? `<p class="note">Runs live in your browser (${p.size} download). Best on a desktop with Chrome, Edge or Firefox.</p>` : ""}
-    <div class="actions">${acts}</div></div>`);
+  const shots = (p.gallery || []).filter(g => g !== p.img), gal = shots.length ? `<div class="gallery">${shots.map(g => `<img src="${g}" alt="${esc(p.title)} screenshot" loading="lazy">`).join("")}</div>` : "";
+  const acts = [p.play && `<button class="btn gold" data-play="${p.id}">Play in browser</button>`, p.video && `<button class="btn gold" data-watch="${p.id}">Watch</button>`, p.paper && paperBtn(p)].filter(Boolean).join(" ");
+  const pic = p.still || p.img, art = ART[p.id], moving = p.loop && !reduce && !lean;
+  openModal(p.kicker, `<div class="details${art ? "" : p.portrait && !p.still ? " tall" : ""}" style="--tint:${p.tint}">${art ? `<div class="lead drawn">${art}</div>` : `<div class="lead${p.play && p.portrait ? " trio" : ""}">${moving ? `<video src="${p.loop}" poster="${pic}" muted loop autoplay playsinline aria-label="${esc(p.title)}, running"></video>` : `<img src="${pic}" alt="${esc(p.title)}">`}</div>`}
+    <div class="tale"><h3 id="deed-name">${esc(p.title)}</h3><p class="muted">${esc(p.blurb)}</p>
+    <div class="actions">${acts}${p.play ? `<small class="size">${p.size}, best on a desktop browser</small>` : ""}</div>
+    <ul>${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    <p class="tools">${p.tools.map(esc).join("&nbsp;· ")}</p>${gal}</div></div>`, picture(p));
 }
 const act = t => { const p = byId(t.dataset.play || t.dataset.watch || t.dataset.details || t.dataset.open); if (!p) return;
   if (t.dataset.play) return play(p); if (t.dataset.watch) return watch(p); if (t.dataset.details) return details(p); p.play ? play(p) : p.video ? watch(p) : details(p); };
 document.addEventListener("click", e => { const t = e.target.closest("[data-play],[data-watch],[data-details],[data-open]"); if (t) act(t); });
 // CV project link (?work=<id>): land on that deed - glide to its card, mark it in gold, open its details
 const summoned = WORK_ID && byId(WORK_ID);
+if (summoned) { const i = new Image(); i.fetchPriority = "high"; i.src = summoned.still || summoned.img || ""; }   // its picture is ready before its window opens
 if (summoned) setTimeout(() => {
   const card = $('.card[data-id="' + summoned.id + '"]');
   card.scrollIntoView({ behavior: motion ? "smooth" : "auto", block: "center" }); card.classList.add("summoned");
-  setTimeout(() => details(summoned), motion ? 1300 : 0);
+  const place = () => card.scrollIntoView({ behavior: "instant", block: "center" });
+  if (document.readyState !== "complete") addEventListener("load", () => setTimeout(() => { if (!modal.hidden) place(); }, 60));   // ScrollTrigger's refresh on load jumps back to the top
+  setTimeout(() => { place(); $("[data-details]", card).focus({ preventScroll: true }); details(summoned); }, motion ? 1300 : 0);   // closing the window returns the keyboard to this deed
 }, 500);
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open]")) { e.preventDefault(); act(e.target); } });
 
@@ -314,9 +387,9 @@ document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === 
 const decodeIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { decodeIO.unobserve(e.target); decode(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
 runeEls.filter(n => !n.closest(".hero")).forEach(n => decodeIO.observe(n));
 if (motion) {
-  const groups = [[".lore", { y: 30, opacity: 0 }], [".omen-card", { y: 50, opacity: 0 }], [".numeral", { x: -40, opacity: 0 }],
-    [".card", { y: 60, opacity: 0 }], [".stops li", { x: 40, opacity: 0 }], [".trove", { y: 40, opacity: 0 }], [".well", { opacity: 0, scale: .96 }],
-    [".odin", { opacity: 0 }], [".scroll-form", { y: 40, opacity: 0 }], [".forge-lore", { opacity: 0 }]];
+  const groups = [[".lore", { y: 30, opacity: 0 }], [".omen-card", { y: 50, opacity: 0 }], [".realm-line", { y: 20, opacity: 0 }], [".portal .body", { y: 40, opacity: 0 }],
+    [".card:not(.portal)", { y: 60, opacity: 0 }], [".stops li", { x: 40, opacity: 0 }], [".trove", { opacity: 0 }], [".well", { opacity: 0, scale: .96 }],
+    [".odin", { opacity: 0 }], [".scroll-form", { y: 40, opacity: 0 }]];
   for (const [sel, from] of groups) G.set(sel, from);
   const io = new IntersectionObserver(es => {
     const batch = es.filter(e => e.isIntersecting).map(e => e.target); if (!batch.length) return;
@@ -325,6 +398,11 @@ if (motion) {
   }, { rootMargin: "0px 0px -8% 0px" });
   groups.forEach(([sel]) => $$(sel).forEach(t => io.observe(t)));
 }
+
+// ravens cross the open sky as each new realm comes into view
+if (motion) $$(".sec-head").forEach((h, k) => { let last = -1e9; onView(h, v => { if (!v || performance.now() - last < 12000 || document.hidden) return; last = performance.now();
+  for (let i = 0; i < 2; i++) { const f = makeFlyer(true, "ambient"), dirn = k % 2 ? -1 : 1, s = .5 - i * .16, y0 = innerHeight * (.24 + i * .07), a = dirn > 0 ? -120 : innerWidth + 120, b = dirn > 0 ? innerWidth + 120 : -120;
+    G.fromTo(f, { x: a, y: y0, scaleY: s, scaleX: s * dirn }, { x: b, duration: 7 + i, delay: i * .7, ease: "none", onComplete: () => killFlyer(f) }); G.to(f, { y: y0 - innerHeight * .12, duration: 7 + i, delay: i * .7, ease: "sine.inOut" }); } }, { threshold: .35 }); });
 
 // nav: solid once you leave the top, hides going down, returns going up
 let prevY = scrollY;
@@ -335,7 +413,8 @@ document.addEventListener("click", e => {
   const a = e.target.closest("a[href*='#']"); if (!a) return;
   const url = new URL(a.href); if (url.pathname !== location.pathname) return;
   const t = url.hash.length > 1 && document.getElementById(url.hash.slice(1)); if (!t && url.hash !== "#top") return;
-  e.preventDefault(); (t || document.body).scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); history.replaceState(null, "", url.hash);
+  e.preventDefault(); const to = t || $("main"); to.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); to.tabIndex = -1; to.focus({ preventScroll: true });   // the next Tab continues from there
+  history.replaceState(null, "", location.pathname + location.search + url.hash);
 });
 
 /* =====================================================================================
@@ -413,10 +492,10 @@ document.addEventListener("click", e => {
     halo.addColorStop(0, `rgba(232,180,80,${glow})`); halo.addColorStop(1, "rgba(232,180,80,0)"); g.fillStyle = halo; g.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
     drawEye(t, 1 - Math.sin(blink * Math.PI) * .95);
     // refraction: the eye is copied in thin rows, each pushed sideways by the ripples crossing it, and squashed by the viewing angle
-    const W = eyeCv.width, dw = W / d, dh = eyeCv.height / d, flat = .62, top = cy - dh * flat / 2, step = 3;
+    const W = eyeCv.width, dw = W / d, dh = eyeCv.height / d, flat = .62, top = cy - dh * flat / 2, step = 1.5;
     for (let y = 0; y < dh; y += step) {
       const py = top + y * flat; let off = Math.sin(y * .09 + t * 1.6) * .8;
-      for (const p of ripples) { const dist = Math.hypot(cx - p.x, (py - p.y) / .32), r = p.t * 150, k = Math.exp(-((dist - r) ** 2) / 700) * (1 - p.t / 2.4) * p.a; off += Math.sin(dist * .09 - p.t * 9) * 7 * k; }
+      for (const p of ripples) { const dist = Math.hypot(cx - p.x, (py - p.y) / .32), r = p.t * 150, k = Math.exp(-((dist - r) ** 2) / 700) * (1 - p.t / 2.4) * p.a; off += Math.sin(dist * .05 - p.t * 9) * 6 * k; } off = 6 * Math.tanh(off / 6);
       g.drawImage(eyeCv, 0, y * d, W, step * d, cx - dw / 2 + off, py, dw, step * flat + .6);
     }
     for (let i = ripples.length - 1; i >= 0; i--) { const p = ripples[i]; p.t += dt; if (p.t > 2.4) { ripples.splice(i, 1); continue; }
@@ -463,9 +542,6 @@ document.addEventListener("click", e => {
   const forge = $(".forge"); if (!forge || reduce) return;
   $$(".embers i", forge).forEach(i => i.style.cssText = `--x:${rnd(4, 96)};--d:${rnd(4.5, 9)}s;--dl:${-rnd(0, 9)}s;--dx:${rnd(-60, 60)}px`);
   onView(forge, v => forge.classList.toggle("live", v));
-  // a random tool glows from the heat now and then
-  const tools = $$(".trove li", forge);
-  setInterval(() => { if (!forge.classList.contains("live")) return; const t = tools[(Math.random() * tools.length) | 0]; t.classList.add("hot"); setTimeout(() => t.classList.remove("hot"), 900); }, 1400);
 })();
 
 /* =====================================================================================
@@ -478,10 +554,12 @@ document.addEventListener("click", e => {
   $("#contact-form").addEventListener("input", () => { odin.classList.remove("flare"); void odin.offsetWidth; odin.classList.add("flare"); });  // he listens while you write
   const head = $(".odin-head", odin), FR = +(head?.dataset.frames || 0);
   let sheetReady = false;
-  const setFrame = k => { head.style.backgroundPosition = `0 ${(k / (FR - 1)) * 100}%`; };
+  let frames = null, shown = -1; const hc = head?.getContext("2d");
+  const setFrame = k => { if (k === shown) return; shown = k; hc.clearRect(0, 0, 720, 446); hc.drawImage(frames[k], 0, 0); };
   let sheet = null;
-  const fetchSheet = () => { if (sheet || !head || !FR || !motion) return sheet; const img = new Image(); img.src = head.dataset.src;
-    return sheet = (img.decode ? img.decode() : Promise.resolve()).then(() => { head.style.backgroundImage = `url("${img.src}")`; setFrame(0); sheetReady = true; }).catch(() => {}); };
+  const fetchSheet = () => { if (sheet || !head || !FR || !motion) return sheet; 
+    return sheet = fetch(head.dataset.src).then(r => r.blob()).then(b => createImageBitmap(b))   // decoded off the main thread and cut into frames, so none of it happens while he raises his head
+      .then(b => Promise.all(Array.from({ length: FR }, (_, k) => createImageBitmap(b, 0, k * 446, 720, 446)))).then(f => { frames = f; setFrame(0); sheetReady = true; }).catch(() => {}); };
   // the head-raise frames (150 KB) load quietly once the page has settled, so they are ready whenever you reach him
   addEventListener("load", () => (window.requestIdleCallback || setTimeout)(fetchSheet, { timeout: 2500 }));
   let done = false;

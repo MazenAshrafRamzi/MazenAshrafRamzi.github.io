@@ -10,15 +10,20 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
 
+const breathe = () => window.blackwing?.still?.() ?? new Promise(r => setTimeout(r));   // hand the page back between the heavy steps, and never work under a scroll
 if (host) {
-  const near = new IntersectionObserver(es => { if (es[0].isIntersecting) { near.disconnect(); build().catch(e => { document.documentElement.classList.add("no-well3d"); console.warn("Well failed", e); }); } }, { rootMargin: "1200px 0px" });
+  let begun = false;
+  const begin = () => { if (begun) return; begun = true; near.disconnect(); build().catch(e => { document.documentElement.classList.add("no-well3d"); console.warn("Well failed", e); }).finally(() => { window.__bwWell = true; dispatchEvent(new Event("bw:well")); }); };
+  const near = new IntersectionObserver(es => { if (es[0].isIntersecting) begin(); }, { rootMargin: "1200px 0px" });
   near.observe(host);
+  const soon = () => setTimeout(begin, 2600);   // once the hero has settled, long before anyone reaches the well
+  window.__bwHero ? soon() : addEventListener("bw:hero", soon, { once: true });
 }
 
 async function build() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); } catch { document.documentElement.classList.add("no-well3d"); return; }
-  try { await document.fonts?.load('64px "Noto Sans Runic"'); } catch {}
+  await breathe(); try { await document.fonts?.load('64px "Noto Sans Runic"'); } catch {}
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   const canvas = renderer.domElement; canvas.setAttribute("aria-hidden", "true");
@@ -47,6 +52,7 @@ async function build() {
   const softTex = (() => { const [c, g] = cnv(128); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return tex(c); })();
   const runeGlyph = ch => { const [c, g] = cnv(128); g.fillStyle = "#ffd27a"; g.shadowColor = "#ffb84d"; g.shadowBlur = 18; g.font = '92px "Noto Sans Runic", serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(ch, 64, 70); return tex(c); };
 
+  await breathe();
   /* ---------- the deep: Odin's eye as a sigil of light (rendered to a texture, seen through the water) ---------- */
   const deep = new THREE.Scene(); deep.background = new THREE.Color(0x04050a);
   deep.add(new THREE.AmbientLight(0x30324a, .7));
@@ -58,13 +64,15 @@ async function build() {
   const ringOuter = disc(ringTex(32, 46, .78, "#c9a45c"), 1.75, { opacity: .55 });
   const ringInner = disc(ringTex(20, 40, .62, "#9fe6dc"), 1.25, { opacity: .45 });
   const iris = disc(irisTex, .74);
-  const pupil = new THREE.Mesh(new THREE.CircleGeometry(.12, 40), new THREE.MeshBasicMaterial({ color: 0x020203 })); pupil.position.z = .002; eye.add(pupil);
+  const pupilTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 40, 64, 64, 62); r.addColorStop(0, "#020203"); r.addColorStop(1, "#02020300"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const pupil = new THREE.Mesh(new THREE.PlaneGeometry(.29, .29), new THREE.MeshBasicMaterial({ map: pupilTex, transparent: true, depthWrite: false })); pupil.renderOrder = 2; pupil.position.z = .002; eye.add(pupil);
   const vesica = disc(vesicaTex, 1.5, { opacity: .7 }); vesica.scale.set(1, .5, 1);
   const gold = new THREE.PointLight(0xffc56b, 1.6, 2.4, 1.4); gold.position.set(0, -.6, 0); deep.add(gold);
   const motesDeep = (() => { const n = 40, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * .8; p.set([Math.cos(a) * r, rnd(-.9, -.1), Math.sin(a) * r], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3));
     const m = new THREE.Points(g, add(new THREE.PointsMaterial({ map: softTex, color: 0xffd27a, size: .05, opacity: .7 }))); deep.add(m); return m; })();
 
+  await breathe();
   /* ---------- the surface world: stones, runes, roots, mist ---------- */
   const scene = new THREE.Scene();
   scene.add(new THREE.AmbientLight(0x2a2c44, 1.1));
@@ -93,6 +101,7 @@ async function build() {
   const runeMeshes = runeFaces.map(([x, y, z, a], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.13, .13), add(new THREE.MeshBasicMaterial({ map: runeGlyph(RUNES[(i * 5) % RUNES.length]), opacity: .25, side: THREE.DoubleSide })));
     m.position.set(x, y, z); m.lookAt(0, y, 0); scene.add(m); return m; });
 
+  await breathe();
   // the roots of Yggdrasil: tapered, gnarled tubes that arch over the rim and plunge into the water (also drawn in the deep, refracted)
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: .9, flatShading: true });
   const rootPaths = [   // come in from beyond the frame, arch over the wall top (y ≈ .3) and dive into the water
@@ -128,7 +137,8 @@ async function build() {
       void main(){
         vec2 p = vPos.xz, g = vec2(cos(p.x*5.+time*1.1)+cos(p.x*9.-p.y*4.+time*.7), cos(p.y*6.-time*.9)+cos(p.y*11.+p.x*3.+time*1.3))*.0013;
         for (int i = 0; i < 8; i++) { vec4 r = rip[i]; if (r.w <= 0.) continue; vec2 d = p - r.xy; float dist = length(d) + 1e-4, age = r.z;
-          float k = exp(-pow((dist - age*.6)*6., 2.)) * exp(-age*1.7) * r.w; g += d/dist * cos(dist*30. - age*10.) * k * .018; }
+          float k = exp(-pow((dist - age*.6)*6., 2.)) * exp(-age*1.7) * r.w; g += d/dist * cos(dist*30. - age*10.) * k * .011; }
+        g *= min(1., .011 / (length(g) + 1e-5));                       // never fold the eye over itself, however fast you stir
         vec3 col = texture2D(tScene, gl_FragCoord.xy/res + g*.9).rgb;
         vec3 n = normalize(vec3(-g.x*9., 1., -g.y*9.)), V = normalize(cameraPosition - vPos);
         float fres = pow(1. - max(dot(n, V), 0.), 3.);
@@ -183,7 +193,7 @@ async function build() {
     ringOuter.rotation.z += dt * .07; ringInner.rotation.z -= dt * .11; iris.rotation.z += dt * .02;
     if (now - pointerAt > 3500 && t > nextSac) { lookTo.set(rnd(-.5, .5), rnd(-.4, .4)); nextSac = t + rnd(1.2, 3); }
     look.lerp(lookTo, 1 - Math.exp(-dt * 7));
-    pupil.position.set(look.x * .22, -look.y * .22, .002); iris.position.set(look.x * .1, -look.y * .1, .001);
+    pupil.position.set(look.x * .2, -look.y * .07, .002); iris.position.set(look.x * .1, -look.y * .04, .001);
     if (t > nextBlink) { blink = 1; nextBlink = t + rnd(4, 9); } blink = Math.max(0, blink - dt / .35);
     const open = 1 - Math.sin(blink * Math.PI) * .92, pulse = .8 + Math.sin(t * 1.3) * .2;
     vesica.scale.y = .5 * open; iris.scale.y = open; pupil.scale.setScalar(1 + Math.sin(t * .8) * .08);
@@ -199,5 +209,11 @@ async function build() {
     for (const r of ripples) if (r.w > 0) { r.z += dt; if (r.z > 4) r.w = 0; }
     renderer.setRenderTarget(rt); renderer.render(deep, cam); renderer.setRenderTarget(null); renderer.render(scene, cam);
   }
+  // shaders and textures get ready while the well is still off screen, so its first frame doesn't stall the scroll
+  renderer.setRenderTarget(rt); const ready = [renderer.compileAsync(deep, cam)]; renderer.setRenderTarget(null); ready.push(renderer.compileAsync(scene, cam));
+  await Promise.all(ready); const maps = new Set();
+  for (const sc of [deep, scene]) sc.traverse(o => { for (const m of [o.material].flat()) for (const v of Object.values(m || {})) if (v?.isTexture && v.image) maps.add(v); });
+  for (const v of maps) { renderer.initTexture(v); await breathe(); }
+  renderer.setRenderTarget(rt); renderer.render(deep, cam); renderer.setRenderTarget(null); await breathe(); renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }

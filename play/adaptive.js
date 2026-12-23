@@ -9,7 +9,7 @@
   var MAX = Math.min(dpr, touch ? 1.5 : 2), MIN = 0.5, BUDGET = touch ? 1.6e6 : 2.6e6;   // max rendered pixels to start from
   var d;
   function fit(v) { var px = innerWidth * innerHeight; return Math.max(MIN, Math.min(MAX, v, Math.sqrt(BUDGET / px))); }
-  function start() { d = fit(touch ? 1 : 1.25); return d; }
+  function start() { d = fit(touch ? 1.5 : 1.25); return d; }
   function watch(u) {
     if (!u || !u.Module) return;
     var frames = 0, t0 = performance.now(), good = 0, warm = t0 + 5000;
