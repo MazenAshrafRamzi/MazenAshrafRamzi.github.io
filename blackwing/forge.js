@@ -126,6 +126,14 @@ async function build() {
   const wake = () => { if (live) raf ||= requestAnimationFrame(tick); };
   addEventListener("scroll", wake, { passive: true });   // draw() skips plates out of view: at rest, or with reduced motion, nothing else would bring them in
 
+  // the dwarves on the ridge strike with you: they hurry to their next blow (sledge at 1280 ms, hand hammer at 2560 ms of the 3200)
+  let calm = 0;
+  function hurry() {
+    const all = $(".smithy")?.getAnimations({ subtree: true }) || []; if (!all.length) return;
+    const t = all[0].currentTime % 3200, left = (t < 1280 ? 1280 : t < 2560 ? 2560 : 4480) - t, pace = v => all.forEach(a => { a.playbackRate = v; });
+    pace(Math.max(1, left / 200)); clearTimeout(calm); calm = setTimeout(pace, 200, 1);
+  }
+
   // one blow: the plate jumps, the iron under it goes white, light and sparks fly, the plates beside it warm up
   function blow(x, y, mine) {
     const p = plates.reduce((a, b) => dist(b, x, y) < dist(a, x, y) ? b : a), on = dist(p, x, y) < 8;
@@ -133,7 +141,7 @@ async function build() {
     if (on) {
       const s = p.spots[p.n++ % DENTS]; s[0] = Math.max(-p.w + 24, Math.min(p.w - 24, x - p.x)); s[1] = Math.max(-p.hh + 12, Math.min(p.hh - 12, y - p.cy)); s[2] = 1.15; s[3] = 20;
       p.h = Math.min(1, p.h + .5); p.vy = 210; for (const o of plates) if (o !== p) { const k = clamp01(1 - dist(o, x, y) / 130); o.h = Math.min(1, o.h + .22 * k * k); o.vy += 60 * k * k; }
-      if (mine) prove(p.el);
+      if (mine) { prove(p.el); hurry(); }
       if (mine && ++p.hits === 3) { p.el.classList.add("inlaid"); p.h = 1; const rack = p.el.closest(".trove"); if ($$("button", rack).every(l => l.classList.contains("inlaid"))) rack.classList.add("done"); }
     }
     for (let i = 0, n = on ? (mine && p.hits === 3 ? 70 : 34) : 8; i < n; i++) { const a = rnd(-Math.PI * 1.02, .02), v = rnd(120, on ? 760 : 320); sparks.push({ x: x + rnd(-6, 6), y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, w: rnd(.6, 1.7), life: rnd(.25, .95), age: 0 }); }

@@ -47,6 +47,29 @@ input, textarea { caret-color: var(--gold-hi); }
   .all-hours .day { background-image: url(world/day-m.webp); } .all-hours .night { background-image: url(world/night-m.webp); }
   .all-hours .fire { background-image: url(world/forge-m.webp); } .all-hours .dusk-sky { background-image: url(world/dusk-m.webp); }
 }
+/*smithy*/
+/* the dwarves: two smiths on a ledge in front of the forge's low sun. .ridge is laid exactly over the cover-sized picture, so they stay on the rock at every size */
+.fire { container-type: size; }
+.ridge { position: absolute; left: 50%; top: 42%; translate: -50% -42%; width: max(100cqw, 177.71cqh); aspect-ratio: 2200 / 1238; }
+.smithy { position: absolute; left: 32.3%; top: 30.9%; width: 13.4%; aspect-ratio: 300 / 290; }
+.smithy svg, .smith, .heat { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ink { fill: #150705; } .trim { fill: none; stroke: #a2481c; stroke-width: 1; stroke-linejoin: round; opacity: .75; } .rock { fill: #1c0a07; } .facet { fill: #2b110a; } .edge { fill: none; stroke: #d9742f90; stroke-width: 1.2; } .iron { fill: #ffcf7a; }
+.smith { transform-origin: 32% 43.1%; } .smith.b { transform-origin: 83% 43.1%; }
+.arm { transform: rotate(-112deg); transform-origin: 31.7% 21.7%; will-change: transform; } .b .arm { transform: rotate(38deg); transform-origin: 83.7% 21.7%; }
+.heat { background: radial-gradient(circle at 58% 28.3%, #ffb84dcc, #ff7a1f55 7%, transparent 20%); opacity: .45; } .burst { opacity: 0; transform-origin: 58% 28%; } .burst path { stroke: #ffd98a; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 9 40; stroke-dashoffset: -14; fill: none; }
+@media not all and (min-aspect-ratio: 3/4) { .ridge { width: max(100cqw, 56.25cqh); aspect-ratio: 900 / 1600; } .smithy { --w: min(39cqh * .5625, 330px); width: var(--w); left: calc(50% - 48.5cqw - var(--w) * .115); top: 29.8%; } }   /* the ledge grows from the left edge of the screen */
+@media (max-height: 500px) and (orientation: landscape) { .smithy { left: 25%; top: 22.5%; } }   /* phones on their side: the title sits higher */
+@media (prefers-reduced-motion: reduce) { .smithy { translate: 0 -4.5vh; } }   /* the view does not drift up then */
+@media (prefers-reduced-motion: no-preference) {
+  .arm, .smith, .heat, .burst { animation: sledge 3.2s infinite paused; } .b .arm { animation-name: tap; } .smith.a { animation-name: lean; } .smith.b { animation-name: none; } .heat { animation-name: heat; } .burst { animation-name: burst; }
+  .fire.work :is(.arm, .smith, .heat, .burst) { animation-play-state: running; } html.in-modal .fire * { animation-play-state: paused !important; }
+}
+@keyframes sledge { 0%, 100% { transform: rotate(-10deg); animation-timing-function: cubic-bezier(.45,0,.3,1); } 27% { transform: rotate(-112deg); } 34% { transform: rotate(-117deg); animation-timing-function: cubic-bezier(.6,0,.95,.5); } 40% { transform: rotate(-3deg); animation-timing-function: ease-out; } 44% { transform: rotate(-14deg); animation-timing-function: ease-in-out; } 52% { transform: rotate(-8deg); } }
+@keyframes lean { 0%, 48%, 100% { transform: rotate(1deg); } 34% { transform: rotate(-6deg); animation-timing-function: cubic-bezier(.6,0,.95,.5); } 40% { transform: rotate(3deg); } }
+@keyframes tap { 0%, 48%, 100% { transform: rotate(12deg); animation-timing-function: cubic-bezier(.45,0,.3,1); } 72% { transform: rotate(84deg); animation-timing-function: cubic-bezier(.6,0,.95,.5); } 80% { transform: rotate(2deg); animation-timing-function: ease-out; } 85% { transform: rotate(14deg); } }
+@keyframes heat { 0%, 39%, 60%, 79%, 100% { opacity: .4; } 40.5% { opacity: 1; } 80.5% { opacity: .8; } }
+@keyframes burst { 0%, 39.5%, 52%, 79.5%, 90%, 100% { opacity: 0; transform: scale(.35); } 40.5% { opacity: 1; transform: scale(.55); } 49% { opacity: 0; transform: scale(1.25); } 80.5% { opacity: .8; transform: scale(.4); } 88% { opacity: 0; transform: scale(.85); } }
+/*end smithy*/
 #world .dim { position: absolute; inset: 0; background: #050507; opacity: 0; will-change: opacity; }
 .mist { position: absolute; left: -60%; top: 46%; width: 220%; height: 30%; opacity: .2; animation: mist 70s ease-in-out infinite alternate;
   background: radial-gradient(28% 40% at 22% 55%, #cfd4ea, transparent), radial-gradient(34% 32% at 55% 48%, #b9bfd8, transparent), radial-gradient(24% 38% at 84% 58%, #cfd4ea, transparent); }
@@ -271,7 +294,8 @@ html.no-well3d .well-3d { display: none; } html.no-well3d #well { display: block
 .stops li { display: flex; flex-direction: column; } .stops h3 { order: -1; }
 .stops .when { color: var(--gold-hi); font-size: 15px; font-weight: 500; }
 .stops .tags { font-size: 14px; color: #d9d3de; margin: 0; }
-#pathRaven { position: absolute; left: 0; top: 0; width: 90px; height: 90px; margin: -45px 0 0 -45px; z-index: 2; }
+#pathRaven { position: absolute; left: 0; top: 0; width: 66px; height: 120px; margin: -60px 0 0 -33px; z-index: 2; filter: contrast(.78) brightness(1.3); }   /* a black bird against the night: the aurora lights it */
+@media (max-width: 640px) { #pathRaven { width: 44px; height: 80px; margin: -40px 0 0 -22px; } }
 @media (max-width: 680px) { .path { grid-template-columns: 44px 1fr; } .flight { width: 44px; } .well-3d { height: 320px; } #well { height: 200px; } .well { margin-top: -8vh; } }
 
 /* ---------- III. Nidavellir: the forge. forge.js draws a hammered iron plate behind every tool ---------- */
@@ -328,7 +352,7 @@ html.ravens-3d .odin .raven-perch, html.ravens-3d .odin .glint.rv { display: non
 .odin .odin-head { position: absolute; left: 0; top: 0; width: 100%; height: 62%; display: none; pointer-events: none; z-index: 1; }
 .odin.bowed .odin-head { display: block; }
 .odin.bowed .odin-sil { clip-path: inset(62% 0 0 0); }
-.odin .perch-flyer { position: absolute; left: 0; top: 0; margin: -60px 0 0 -60px; z-index: 4; }
+.odin .perch-flyer { position: absolute; left: 0; top: 0; margin: -80px 0 0 -44px; z-index: 4; }
 .odin-cap { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 13px; color: var(--mist); opacity: 0; transition: opacity 1.4s; }
 .odin.awake .odin-cap { opacity: 1; }
 .small-lore { font-size: clamp(21px, 2.2vw, 27px); text-align: left; margin: 0 0 26px; }
@@ -359,10 +383,10 @@ html.ravens-3d .odin .raven-perch, html.ravens-3d .odin .glint.rv { display: non
 .links a:hover { color: var(--gold-hi); }
 @media (max-width: 900px) { .dusk-grid { grid-template-columns: 1fr; } .odin { width: min(100%, 560px, 86vh, 86svh); } .scroll-form { padding: 24px 20px; } }
 
-/* ---------- flying ravens (12-frame sprite) ---------- */
-.sprite { display: block; width: 120px; height: 120px; background: url(crow-fly.webp) 0 0 / 1200% 100% no-repeat; animation: flap .44s steps(12, jump-none) infinite; pointer-events: none; }
+/* ---------- flying ravens (one wingbeat in 16 frames, never paused) ---------- */
+.sprite { display: block; width: 88px; height: 160px; background: url(raven-fly.webp) 0 0 / 1600% 100% no-repeat; animation: flap .5s steps(16, jump-none) infinite; pointer-events: none; }
 @keyframes flap { to { background-position: 100% 0; } }
-#courier, .flyer { position: fixed; left: 0; top: 0; margin: -60px 0 0 -60px; z-index: 60; }
+#courier, .flyer { position: fixed; left: 0; top: 0; margin: -80px 0 0 -44px; z-index: 60; }
 .flyer { z-index: 30; }
 .flyer.ambient { z-index: 1; }
 #courier { opacity: 0; }

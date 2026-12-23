@@ -52,12 +52,12 @@ const runeEls = reduce ? [] : $$("[data-runes]");
 runeEls.forEach(runify);
 
 /* =====================================================================================
-   1. FLYING RAVENS: a 12-frame flight cycle rendered in Blender from the "Crow Fly" model (one 40 KB sprite sheet)
+   1. FLYING RAVENS: one wingbeat in 16 frames, rendered in Blender (one 125 KB sprite sheet)
    ===================================================================================== */
-const SPAN = 75;   // wingspan, in px, of the bird inside one 120 px sprite cell
+const SPAN = 82;   // length, bill to tail, of the flying raven inside its 88 x 160 px box
 function makeFlyer(fixed = true, cls = "") {
   const d = document.createElement("i"); d.className = "sprite" + (fixed ? " flyer" : "") + (cls ? " " + cls : ""); d.setAttribute("aria-hidden", "true");
-  d.style.animationDelay = -rnd(0, .45).toFixed(2) + "s"; if (fixed) document.body.appendChild(d); return d;
+  d.style.animationDelay = -rnd(0, .5).toFixed(2) + "s"; if (fixed) document.body.appendChild(d); return d;
 }
 const killFlyer = f => { if (G) G.killTweensOf(f); f.remove(); };
 
@@ -77,6 +77,7 @@ function paintWorld() {
     r.style.opacity = on[i].toFixed(3); r.style.visibility = on[i] > 0 && !(on[i + 1] >= 1) ? "visible" : "hidden";   // never more than two layers to composite
     dim += (DIM[i] * smooth(clamp01((-tops[i] - vh * .22) / (vh * .5))) - dim) * on[i];
   });
+  realms[3].classList.toggle("work", on[3] > .15 && on[4] < 1);   // the dwarves hammer only while their sky shows
   dimEl.style.opacity = dim.toFixed(3); mistEl.style.opacity = (.2 * clamp01(1 - dim * 2)).toFixed(3); mistEl.style.visibility = dim < .5 ? "visible" : "hidden";   // no haze behind text: it is the widest layer on the page
   const p = clamp01(scrollY / (document.documentElement.scrollHeight - vh));
   drift.style.transform = reduce ? "" : `translate3d(${(-mx * 10).toFixed(1)}px,${(-p * vh * .07 - my * 6).toFixed(1)}px,0)`;

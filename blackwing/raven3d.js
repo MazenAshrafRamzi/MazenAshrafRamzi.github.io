@@ -31,9 +31,9 @@ if (renderer && heroHost) {
   /* ---------- hero stage ---------- */
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 30);
   const dir = (sc, c, x, y, z, i = 0) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); sc.add(l); return l; };
-  const amb = new THREE.AmbientLight(0x2a2c44, 0); scene.add(amb);
-  // moonlight key, violet and teal rims (the iridescence of real raven feathers), a faint gold from below
-  const lights = [[amb, .5], [dir(scene, 0xe8ecff, -1.2, 2.4, 2.6), 2.6], [dir(scene, 0x7f8dff, -2.4, 1.6, -2.2), 2.6], [dir(scene, 0x45d6c4, 2.6, 1.0, -2.0), 2.0], [dir(scene, 0xd9a94a, 0, -1.6, 1.4), .55]];
+  const amb = new THREE.AmbientLight(0x34343c, 0); scene.add(amb);
+  // a soft white key, two thin and almost neutral rims (black feathers, only a hint of colour in their gloss), warm light off the horizon from below
+  const lights = [[amb, .5], [dir(scene, 0xf4f1ee, -1.2, 2.4, 2.6), 3.1], [dir(scene, 0xc3c4dc, -2.4, 1.6, -2.2), 1.15], [dir(scene, 0xbccad0, 2.6, 1.0, -2.0), .8], [dir(scene, 0xe2b48c, 0, -1.6, 1.4), .7]];
   let reveal = 0, revealTo = 0;
   const light = () => lights.forEach(([l, max], i) => { const k = i === 2 || i === 3 ? clamp(reveal * 2.2, 0, 1) : clamp(reveal * 1.6 - .6, 0, 1); l.intensity = max * k * k; });
   const heroFit = () => { const w = heroHost.clientWidth, h = heroHost.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false);
@@ -41,11 +41,12 @@ if (renderer && heroHost) {
 
   /* ---------- dusk stage: an orthographic camera mapped 1:1 onto Odin's square figure (x right, y down, 0..1) ---------- */
   const dusk = new THREE.Scene(), dcam = new THREE.OrthographicCamera(0, 1, 0, -1, -5, 5); dcam.position.z = 2;
-  dusk.add(new THREE.AmbientLight(0x2a2c44, .7));
-  dir(dusk, 0xe8ecff, -.8, 2.2, 2.4, 2.6); dir(dusk, 0x8b7cff, -2.4, 1.4, -1.6, 3.2); dir(dusk, 0x45d6c4, 2.4, 1.2, -1.6, 2.6); dir(dusk, 0xd9a94a, 0, -1.4, 1.2, .5);
+  dusk.add(new THREE.AmbientLight(0x34343c, .7));
+  dir(dusk, 0xf0eef2, -.8, 2.2, 2.4, 3); dir(dusk, 0xbdb8dc, -2.4, 1.4, -1.6, 1.7); dir(dusk, 0xb8c8d0, 2.4, 1.2, -1.6, 1.3); dir(dusk, 0xd9a94a, 0, -1.4, 1.2, .5);
   const duskFit = () => { const w = duskHost.clientWidth, h = duskHost.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); };
 
   let EYES = [];
+  const side = new THREE.Vector3();
   class Raven {
     constructor(src, { scene: sc, pos, yaw, scale = 1, attention, glowAt = () => reveal, geo = null }) {
       this.root = cloneSkinned(src); this.attention = attention; this.glowAt = glowAt;
@@ -57,8 +58,8 @@ if (renderer && heroHost) {
       for (const k in this.b) { const bone = this.b[k]; bone.userData.rest = bone.quaternion.clone();
         bone.userData.model = rootQ.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion())); bone.userData.scale = bone.scale.clone(); }
       this.eyes = EYES.map(src => { const e = new THREE.Group(); e.position.copy(this.b.Head.worldToLocal(this.root.localToWorld(src.clone())));
-        const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); g.scale.setScalar(.05);
-        e.add(new THREE.Mesh(new THREE.SphereGeometry(.0068, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffcf73 })), g); this.b.Head.add(e); return e; });
+        const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); g.scale.setScalar(.036);
+        e.add(new THREE.Mesh(new THREE.SphereGeometry(.0060, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffcf73 })), g); this.b.Head.add(e); return e; });
       this.yaw = this.pitch = this.roll = 0; this.vy = this.vp = this.vr = 0;
       this.aim = { yaw: 0, pitch: 0, roll: 0 }; this.nextSnap = 0; this.nextTilt = rnd(2, 5); this.nextBlink = rnd(2, 6); this.blink = 0;
       this.nextRuffle = rnd(7, 16); this.ruffle = 1; this.nextFlick = rnd(3, 8); this.flick = 1; this.seed = rnd(0, 10); this.drop = 0;
@@ -88,7 +89,9 @@ if (renderer && heroHost) {
       if (this.drop > 0) { this.drop = Math.max(0, this.drop - dt / .35); this.root.position.y = this.home.y + Math.sin(this.drop * Math.PI * .5) ** 2 * .035 * this.root.scale.x / .25; }
       if (t > this.nextBlink) { this.blink = 1; this.nextBlink = t + rnd(2.2, 7); }
       this.blink = Math.max(0, this.blink - dt / .16); const open = 1 - Math.sin(this.blink * Math.PI);
-      for (const e of this.eyes) { e.scale.set(1, Math.max(.06, open), 1); e.visible = this.glowAt() > .25; }
+      this.eyes.forEach((e, i) => { e.scale.set(1, Math.max(.06, open), 1);   // the eye on the far side of the head must not shine past its edge
+        e.visible = this.glowAt() > .25;
+        const k = clamp(side.subVectors(e.position, this.eyes[1 - i].position).transformDirection(this.b.Head.matrixWorld).z * 3, 0, 1); e.children[1].visible = k > 0; e.children[1].scale.setScalar(.004 + .032 * k); });
     }
   }
 
@@ -103,10 +106,10 @@ if (renderer && heroHost) {
   const birds = [], duskBirds = [], landed = new Set();
   // hosted with the site (no CDN on the critical path) and retried, so the ravens are there on every load
   const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("blackwing/vendor/three/draco/"));
-  const load = (n = 0) => loader.loadAsync("blackwing/raven.glb?v=2").catch(e => { if (n < 3) return new Promise(r => setTimeout(r, 800 * (n + 1))).then(() => load(n + 1)); throw e; });
+  const load = (n = 0) => loader.loadAsync("blackwing/raven.glb?v=3").catch(e => { if (n < 3) return new Promise(r => setTimeout(r, 800 * (n + 1))).then(() => load(n + 1)); throw e; });
   load().then(async gltf => {
       gltf.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const m = o.material;
-        m.color.setScalar(.5); m.roughness = .6; m.metalness = .08; if (m.normalScale) m.normalScale.setScalar(1.2); if (m.map) m.map.anisotropy = 4; } });
+        m.color.setScalar(.6); m.roughness = .5; m.metalness = 0; if (m.normalScale) m.normalScale.setScalar(.9); if (m.map) m.map.anisotropy = 4; } });
       gltf.scene.updateMatrixWorld(true);
       const rc = new THREE.Raycaster(), mesh = []; gltf.scene.traverse(o => o.isMesh && !/perch/i.test(o.name) && mesh.push(o));
       EYES = [-1, 1].map(s => { rc.set(new THREE.Vector3(.2085, .6905, s * .3), new THREE.Vector3(0, 0, -s)); const h = rc.intersectObjects(mesh, false)[0];

@@ -57,8 +57,8 @@
     80% { filter: hue-rotate(160deg); transform: translateX(-2px); } 100% { filter: none; transform: none; } }
   .lure-dark { position: fixed; inset: 0; z-index: 95; pointer-events: none; background: #000; clip-path: circle(0 at var(--x,50%) var(--y,50%)); transition: clip-path 1.05s cubic-bezier(.7,0,.3,1); }
   .lure-dark.on { clip-path: circle(150% at var(--x,50%) var(--y,50%)); }
-  .lure-flyer { position: fixed; z-index: 96; left: 0; top: 0; width: 220px; height: 220px; pointer-events: none;
-    background: url(blackwing/crow-fly.webp) 0 0 / 1200% 100% no-repeat; animation: lureFlap .44s steps(12, jump-none) infinite; }
+  .lure-flyer { position: fixed; z-index: 96; left: 0; top: 0; width: 148px; height: 269px; pointer-events: none; filter: contrast(.86) brightness(1.1);
+    background: url(blackwing/raven-fly.webp) 0 0 / 1600% 100% no-repeat; animation: lureFlap .5s steps(16, jump-none) infinite; }
   @keyframes lureFlap { to { background-position: 100% 0; } }
   .lure-gold { position: fixed; z-index: 97; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; pointer-events: none; opacity: 0;
     background: #fff4cf; box-shadow: 0 0 20px 6px #ffcf73, 0 0 80px 30px #e3a83c88; transition: opacity .4s, transform 1.1s cubic-bezier(.2,.9,.25,1); }
@@ -198,8 +198,8 @@
       setTimeout(() => {   // the raven crosses the dark, through the eye
         const f = document.createElement("i"); f.className = "lure-flyer"; document.body.appendChild(f);
         const s = Math.min(1.4, innerWidth / 700), y0 = cy - 160;
-        f.animate([{ transform: `translate(-260px, ${y0 + 120}px) scale(${s * .6})` }, { transform: `translate(${cx - 110}px, ${cy - 110}px) scale(${s})`, offset: .55 },
-          { transform: `translate(${innerWidth + 60}px, ${y0 - 120}px) scale(${s * .7})` }], { duration: 1100, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" });
+        f.animate([{ transform: `translate(-190px, ${y0 + 96}px) scale(${s * .6})` }, { transform: `translate(${cx - 74}px, ${cy - 134}px) scale(${s})`, offset: .55 },
+          { transform: `translate(${innerWidth + 60}px, ${y0 - 144}px) scale(${s * .7})` }], { duration: 1100, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" });
       }, 700);
       setTimeout(() => { location.href = DEST; }, 1750);
     });

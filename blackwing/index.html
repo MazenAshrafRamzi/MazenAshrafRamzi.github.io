@@ -23,10 +23,10 @@
 <link rel="modulepreload" href="blackwing/vendor/three/three.module.min.js">
 <link rel="preload" href="blackwing/world/dawn.webp" as="image" media="(min-aspect-ratio: 3/4)" fetchpriority="high">
 <link rel="preload" href="blackwing/world/dawn-m.webp" as="image" media="not all and (min-aspect-ratio: 3/4)" fetchpriority="high">
-<script>if (document.documentElement.classList.contains("intro-on")) document.head.insertAdjacentHTML("beforeend", '<link rel="preload" href="blackwing/raven.glb?v=2" as="fetch" crossorigin>');</script><!-- a CV link needs its deed first, not the ravens -->
+<script>if (document.documentElement.classList.contains("intro-on")) document.head.insertAdjacentHTML("beforeend", '<link rel="preload" href="blackwing/raven.glb?v=3" as="fetch" crossorigin>');</script><!-- a CV link needs its deed first, not the ravens -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Inter:wght@400;500;600&family=Noto+Sans+Runic&display=swap" rel="stylesheet">
-<link rel="modulepreload" href="blackwing/raven3d.js?v=19">
-<link rel="stylesheet" href="blackwing/blackwing.css?v=39">
+<link rel="modulepreload" href="blackwing/raven3d.js?v=20">
+<link rel="stylesheet" href="blackwing/blackwing.css?v=42">
 </head>
 <body>
 <a class="skip" href="blackwing/#thought">Skip to the work</a>
@@ -51,7 +51,20 @@
 
 <!-- one fjord at five times of day (rendered offline by tools/fjord.html): scrolling only crossfades and drifts these images -->
 <div id="world" aria-hidden="true">
-  <div class="drift"><i class="realm dawn"></i><i class="realm day"></i><i class="realm night"></i><i class="realm fire"></i><i class="realm dusk-sky"></i><i class="mist"></i></div>
+  <div class="drift"><i class="realm dawn"></i><i class="realm day"></i><i class="realm night"></i><i class="realm fire"><span class="ridge"><span class="smithy">
+    <svg viewBox="-95 -125 300 290"><defs><linearGradient id="inL"><stop offset="0" stop-color="#000"/><stop offset=".16" stop-color="#fff"/></linearGradient><linearGradient id="inB" x2="0" y2="1"><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="mL"><path fill="url(#inL)" d="M-120-40H200V220H-120Z"/></mask><mask id="mB"><path fill="url(#inB)" d="M-120-40H200V216H-120Z"/></mask></defs><g mask="url(#mL)"><g mask="url(#mB)"><path class="rock" d="M-120-20-95-22-88-30-80-19-72-22-64-9-55-12-46-2-30 1-16-1 4 2 30 0 52 2 78 0 104 2 130 0 152 2 168-1 176-7 183 1 190 4 193 11 181 16 179 23 166 27 163 40 146 41 137 57 121 58 112 78 99 80 93 71 86 92 70 101 66 118 52 116 44 141 29 146 22 172 4 181-8 215H-120Z"/>
+      <path class="facet" d="M163 40 146 41 137 57 121 58 128 38 150 30ZM99 80 93 71 86 92 70 101 74 70 90 52ZM44 141 29 146 22 172 26 128 40 104ZM60 30 48 62 34 78 38 48ZM2 40-6 84-22 104-14 62ZM-44 36-52 70-70 92-62 50Z"/>
+      <path class="edge" d="M-95-22-88-30-80-19-72-22-64-9-55-12-46-2-30 1-16-1 4 2 30 0 52 2 78 0 104 2 130 0 152 2 168-1 176-7 183 1 190 4 193 11"/></g></g>
+      <path class="ink" d="M60 1 63-15H95L98 1ZM65-14 72-21 74-29C60-29 48-32 38-39L56-42H102L100-35C91-33 88-31 87-27L88-21 95-14Z"/><path class="trim" d="M63-15H95M40-39 56-41.500H102"/><path class="iron" d="M64-46H94V-42H64Z"/></svg>
+    <span class="smith b"><svg viewBox="-95 -125 300 290"><g transform="matrix(-1 0 0 1 156 0)"><g class="ink"><path d="M-23 1V-6C-23-11-19-12-16-13L-17-26H1L-1-13C3-10 4-6 4 1Z"/><path d="M11 1V-8L14-14 9-26H27L26-13C34-11 38-6 38 1Z"/><path d="M-24-62C-30-52-27-42-21-35L-28-15-20-12-11-16-2-11 8-15 17-11 30-16 24-35C29-44 30-54 23-64 12-72-14-72-24-62Z"/><path d="M-5-80A14 14 0 0 1 23-82L23-68 0-66Z"/><path d="M20-83C27-84 31-79 29-75 26-72 21-73 18-75ZM16-88 26-87 24-82H15Z"/><path d="M5-92C1-99 4-105 10-105 15-105 17-99 14-92ZM11-105C-5-109-14-99-15-86L-19-76-10-83C-9-92-3-96 8-95Z"/><path d="M1-80C1-68 5-60 10-54L10-45 14-41 12-32 18-24 23-33 20-41 24-46 26-52 30-46 29-41 33-38 32-29 38-22 41-32 37-38 38-45 36-54C40-62 38-70 30-76Z"/><path d="M4-62C14-60 24-54 34-50L70-46V-42.500L33-43C20-43 8-48 2-52Z"/></g>
+        <path class="trim" d="M-21-35 24-35M-23-29 26-29M3-35V-29M1-78C1-68 5-60 10-54L10-45 14-41 12-32M23-33 20-41 24-46 26-52 30-46M14-41H20M30-41 37-38M5-92H14M-16-13H-1M14-14H26M-24-62C-30-52-27-42-21-35L-28-15"/></g></svg>
+      <svg class="arm" viewBox="-95 -125 300 290"><g transform="matrix(-1 0 0 1 156 0)"><g class="ink"><path d="M-10-66C-2-75 14-71 24-67L42-65V-54L24-53C10-49-6-50-10-56Z"/><path d="M34-61.500H70V-57H34Z"/><path d="M65-72H77L79-69V-48L77-45H65L63-48V-69Z"/></g><path class="trim" d="M26-66.500V-53M31-66V-53.500M-8-67C0-74 14-71 24-67M65-72H77L79-69"/></g></svg></span>
+    <span class="smith a"><svg viewBox="-95 -125 300 290"><g class="ink"><path d="M-25 2V-6C-25-11-20-12-17-13L-18-27H0L-2-13C2-10 3-6 3 2Z"/><path d="M9 2V-8L12-14 7-27H25L25-13C33-11 37-6 37 2Z"/><path d="M-22-64C-30-54-26-44-20-37L-27-16-19-12-10-17-1-11 8-16 18-12 28-17 22-37C28-46 29-56 22-66 12-74-12-74-22-64Z"/><path d="M-32-55-28-61-31-68-22-70-21-78-12-76-6-82 4-79 14-81 20-76 27-74 27-67 32-62 26-58 27-52 19-54 12-49 3-53-6-48-13-54-22-49-24-55Z"/><path d="M-4-86A14 13 0 0 1 24-88V-74H0Z"/><path d="M20-90C28-90 32-84 29-80 26-77 20-78 18-80Z"/><path d="M-6-88C-6-102 2-109 10-115 18-109 27-102 27-89L30-85H-9ZM21-88H27V-79L22-82Z"/><path d="M0-84C1-73 5-65 10-59L9-50 15-52 16-40 22-45 27-30 32-42 39-36 37-49 43-49C43-60 40-72 30-80Z"/><path d="M-5-85C-14-81-19-73-18-63L-23-53-16-56-14-47-10-57-11-64C-10-72-5-76 0-80Z"/></g>
+        <path class="trim" d="M-20-37H22M-22-31 24-31M4-37V-31M0-82C1-73 5-65 10-59L9-50 15-52 16-40 22-45 27-30 32-42M-9-85.500H30M10-115V-86M-32-55-28-61-31-68-22-70-21-78M-24-55-22-49-13-54-6-48 3-53M-17-13H-2M12-14H25M22-37 28-17M-20-37-27-16"/></svg>
+      <svg class="arm" viewBox="-95 -125 300 290"><g class="ink"><path d="M-12-68C-2-78 14-73 26-68L46-67V-55L26-53C12-47-6-49-11-56Z"/><path d="M30-63.500H88V-58.500H30Z"/><path d="M69-81H86L89-77V-48L86-44H69L66-48V-77Z"/></g><path class="trim" d="M28-67.500V-53.500M34-67V-54M-10-69C-2-77 14-73 26-68M66-77 69-81H86L89-77V-48M69-74H86M69-51H86"/></svg></span>
+    <span class="heat"></span><svg class="burst" viewBox="-95 -125 300 290"><path d="M79-45 58-66M79-45 50-54M79-45 72-78M79-45 91-74M79-45 107-58M79-45 101-84M79-45 42-72M79-45 114-74"/></svg>
+  </span></span></i>
+  <i class="realm dusk-sky"></i><i class="mist"></i></div>
   <i class="dim"></i>
 </div>
 <canvas id="feathers" aria-hidden="true"></canvas>
@@ -185,9 +198,9 @@
       <figure class="odin" aria-label="Odin, the All-Father: the Wanderer in a wide hat and fur mantle, a dark figure under a ring of runes. His two ravens land on his shoulders, and only his one eye lights.">
         <img class="odin-sil" src="blackwing/odin.webp?v=6" alt="" width="900" height="900" loading="lazy" decoding="async">
         <canvas class="odin-head" width="720" height="446" data-src="blackwing/odin-raise.webp?v=1" data-frames="12" aria-hidden="true"></canvas>
-        <img class="raven-perch" data-at=".17,.565" style="left:3.78%;top:39.44%" src="blackwing/ravenL.webp?v=3" alt="" width="360" height="360" loading="lazy" decoding="async">
-        <img class="raven-perch" data-at=".83,.565" style="left:74.22%;top:39.44%" src="blackwing/ravenR.webp?v=3" alt="" width="360" height="360" loading="lazy" decoding="async">
-        <i class="glint rv" style="left:22.37%;top:45.32%"></i><i class="glint rv" style="left:77.56%;top:45.37%"></i>
+        <img class="raven-perch" data-at=".17,.565" style="left:3.78%;top:39.44%" src="blackwing/ravenL.webp?v=4" alt="" width="360" height="360" loading="lazy" decoding="async">
+        <img class="raven-perch" data-at=".83,.565" style="left:74.22%;top:39.44%" src="blackwing/ravenR.webp?v=4" alt="" width="360" height="360" loading="lazy" decoding="async">
+        <i class="glint rv" style="left:19.42%;top:45.49%"></i><i class="glint rv" style="left:77.83%;top:44.82%"></i>
         <i class="glint odin-eye" style="left:55.56%;top:34.61%"></i>
         <figcaption class="odin-cap mono">The All-Father · one eye given to Mímir, one that sees everything</figcaption>
       </figure>
@@ -222,7 +235,7 @@
   <span class="sig"><b>ᛒᛚᚨᚲᚴᚹᛁᛜ</b> © 2026 Mazen Ashraf Refaat</span>
   <span class="motto">“For Hugin I fear lest he come not home, but for Munin my care is more.” <small>Odin, Grímnismál</small></span>
   <a href="blackwing/#top">Return to Hliðskjálf ↑</a>
-  <p class="credits">3D models: <a href="https://sketchfab.com/3d-models/crow-fly-f47a1a1729544846a2bce22cc6adb500" target="_blank" rel="noopener">Crow Fly</a> by LostBoyz2078 (CC BY-NC 4.0, flight frames rendered from it) · <a href="https://sketchfab.com/3d-models/common-raven-ec9c0ac738fd4495af334ea2092e8d89" target="_blank" rel="noopener">Common raven</a> by Virtual Museums of Małopolska (CC0). Odin is rendered from a model generated from the site owner's own concept art. Modified for this site.</p>
+  <p class="credits">3D models: <a href="https://sketchfab.com/3d-models/crow-fly-f47a1a1729544846a2bce22cc6adb500" target="_blank" rel="noopener">Crow Fly</a> by LostBoyz2078 (CC BY-NC 4.0; the flying ravens' bodies are adapted from it, their wings and tails are new) · <a href="https://sketchfab.com/3d-models/common-raven-ec9c0ac738fd4495af334ea2092e8d89" target="_blank" rel="noopener">Common raven</a> by Virtual Museums of Małopolska (CC0). Odin is rendered from a model generated from the site owner's own concept art. Modified for this site.</p>
 </footer>
 
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -232,14 +245,14 @@
   <div id="modal-body" class="modal-body"></div>
 </div>
 
-<script type="module" async src="blackwing/raven3d.js?v=19"></script>
+<script type="module" async src="blackwing/raven3d.js?v=20"></script>
 <script type="module" async src="blackwing/well3d.js?v=13"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/MotionPathPlugin.min.js" defer></script>
 <script src="config.js?v=bw1" defer></script>
 <script src="blackwing/projects.js?v=9" defer></script>
-<script src="blackwing/blackwing.js?v=37" defer></script>
-<script type="module" src="blackwing/forge.js?v=5"></script>
+<script src="blackwing/blackwing.js?v=40" defer></script>
+<script type="module" src="blackwing/forge.js?v=6"></script>
 </body>
 </html>

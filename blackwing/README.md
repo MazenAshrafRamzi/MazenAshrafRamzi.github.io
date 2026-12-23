@@ -21,7 +21,7 @@ To undo, restore the old root `index.html` from git.
 
 ## Performance
 - One WebGL context serves both raven scenes. The canvas moves between the hero and Odin, renders only while on screen, is capped at 30 fps and pauses while a demo or video is open.
-- The model is 28.5k triangles, Draco-compressed, with 1K and 512 textures (1.5 MB). The source files are `D:\Crow\blackwing_raven_split.blend`.
+- The model is 28.5k triangles on 14.4k shared corners, Draco-compressed, with a 1K colour and a 2K feather-relief texture (911 KB). `tools/raven-plumage.py` made it from the previous `raven.glb` and the full museum scan.
 - The sky is painted once into an image and only moved with a GPU transform. One feather canvas runs at pixel ratio 1 and 30 fps. The well canvas draws only while visible. The embers are CSS, paused off screen.
 - There is no backdrop-filter, no animated CSS filters and no full-screen canvas redrawing the sky. The 3D module loads async, so it never blocks the page.
 - With `prefers-reduced-motion`, there is no intro, the ravens hold still and are already perched on Odin. If GSAP or WebGL fail to load, all content still shows.
@@ -29,7 +29,7 @@ To undo, restore the old root `index.html` from git.
 ## v5: less 3D, more portfolio
 Only the two hero ravens are still real-time 3D. Everything else is 2D, which is lighter and calmer, so the work stays in front.
 - **Odin** is a silhouette rendered once in Blender from "ODIN Alföðr" by Tom Holbein / VDCnordic (CC BY 4.0): near-black, edged by violet and teal rim light (`odin.webp`, 93 KB). The two perched ravens are rendered from the rigged raven scan into their own transparent layers (`ravenL.webp` and `ravenR.webp`, 6 KB each), so each one appears as it lands. Only his left eye glows, and only the ravens' eyes glow. The glow points sit at the exact eye positions, projected from the 3D scene in Blender.
-- **The flying ravens** (takeoff, the dawn sky, Muninn on the timeline, the landing, the courier) use a 12-frame flight cycle rendered in Blender from "Crow Fly" by LostBoyz2078 (CC BY-NC 4.0; a personal portfolio is non-commercial use). The sprite sheet is `crow-fly.webp` (40 KB), animated with CSS `steps()`.
+- **The flying ravens** (takeoff, the dawn sky, Muninn on the timeline, the landing, the courier, Aurora's popup) are one wingbeat in 16 frames, `raven-fly.webp` (125 KB), animated with CSS `steps()`. `tools/raven-flight.py` renders it in Blender: wings and tail are built feather by feather, the body is adapted from "Crow Fly" by LostBoyz2078 (CC BY-NC 4.0; a personal portfolio is non-commercial use). They flap all the time: a glide looked like the animation had stopped.
 - **Mímir's Well** is a 2D canvas again. The eye is drawn, not modelled: an almond eye with a gold iris of 640 painted fibres, a collarette and a ring of runes, a breathing pupil and highlights. It follows your cursor and blinks. The water ripples where you touch it, and each ripple bends the eye: it is copied in thin rows, each pushed sideways by the waves crossing it.
 - Removed: `odin.glb` and `eye.glb` (1.7 MB). The 3D module now only draws the hero ravens.
 - Source files are in `D:\Crow\` (`odin_web.blend`, `sil_*.png`, `crowf_*.png`).
@@ -57,3 +57,8 @@ Only the two hero ravens are still real-time 3D. Everything else is 2D, which is
 - **Hero ravens on every load.** three.js, its loaders and the Draco decoder are now hosted with the site (`vendor/three/`, 1.1 MB, cached) instead of jsDelivr, and the raven model is preloaded. If loading fails, it is retried up to three times.
 - **Name:** the title, nav, page title and copy now say **Mazen Ashraf** instead of Blackwing. The folder and URL stay `/blackwing/`.
 - Tested at 1400 px, a narrow window and a 375 px phone (touch emulated): same flights, landing, head raise and eye, with no horizontal overflow.
+
+## v10: real ravens
+- **Huginn and Muninn have feathers.** The model's relief texture was almost blank and strong violet and teal lights hid it. 2,900 contour feathers were scattered over the scan and baked into its textures, its corners were welded so it no longer glints like cut glass, and the lights are now a soft white key with thin neutral rims. The file is 10% smaller.
+- **The flying ravens are new**: fingered wing tips, a wedge tail, a heavy bill, a wrist that folds on the way up, black instead of blue.
+- `ravenL.webp` and `ravenR.webp` (shown only when 3D is unavailable) are pictures of the new model.
