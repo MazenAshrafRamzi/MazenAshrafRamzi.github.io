@@ -117,7 +117,7 @@ html.in-modal .cursor { display: none; }
 .tree svg { width: 60px; overflow: visible; }
 .tree svg path { fill: none; stroke: #f4dba066; stroke-width: 1.2; stroke-linecap: round; }
 .tree .trunk { position: absolute; left: 29px; top: 64px; bottom: 44px; width: 2px; background: #ffffff2e; border-radius: 2px; overflow: hidden; }
-.tree .sap { position: absolute; inset: 0; background: linear-gradient(var(--gold-hi), var(--gold) 70%, var(--gold-lo)); transform-origin: 50% 0; transform: scaleY(var(--sap, 0)); }
+.tree .sap { position: absolute; inset: 0; background: linear-gradient(var(--gold-hi), var(--gold) 70%, var(--gold-lo)); transform-origin: 50% 0; transform: scaleY(max(.004, var(--sap, 0))); }   /* never 0: its first drawing froze a first visit for ~300 ms just as the ravens took off */
 .tree ol { list-style: none; margin: 0; padding: 18px 0; display: grid; gap: 34px; position: relative; }
 .tree a { position: relative; display: grid; place-items: center; width: 36px; height: 36px; margin-left: 12px; border-radius: 50%; text-decoration: none;
   background: #0a0910; border: 1px solid #f4dba055; color: #f4dba0bb; transition: border-color .3s, color .3s, background .3s, transform .4s var(--ease); }
@@ -437,7 +437,7 @@ html.ravens-3d .odin .raven-perch, html.ravens-3d .odin .glint.rv { display: non
 /* phones: the world-tree lies along the bottom of the screen */
 @media (max-width: 760px) {
   .tree { display: block; left: 10px; right: 10px; top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; transform: none; border: 1px solid #f4dba040; border-radius: 10px; background: #0a0910; box-shadow: 0 8px 30px #000a; }
-  .tree svg { display: none; } .tree .trunk { left: 14px; right: 14px; top: 0; bottom: auto; width: auto; height: 2px; } .tree .sap { transform-origin: 0 50%; transform: scaleX(var(--sap, 0)); }
+  .tree svg { display: none; } .tree .trunk { left: 14px; right: 14px; top: 0; bottom: auto; width: auto; height: 2px; } .tree .sap { transform-origin: 0 50%; transform: scaleX(max(.004, var(--sap, 0))); }
   .tree ol { grid-template-columns: repeat(5, 1fr); gap: 0; padding: 3px; }
   .tree a, .tree a.on { width: 100%; height: 54px; margin: 0; align-content: center; gap: 4px; border: 0; border-radius: 8px; background: none; transform: none; color: var(--mist); } .tree a.on { color: var(--gold-hi); background: #f4dba01c; }
   .tree a span { position: static; padding: 0; background: none; opacity: 1; transform: none; font-size: 0; } .tree a span small { font-size: 12px; letter-spacing: 0; color: inherit; }
